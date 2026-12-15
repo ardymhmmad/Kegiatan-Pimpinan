@@ -22,25 +22,25 @@ async function save() {
 }
 </script>
 <template>
-  <div class="grid gap-3 sm:grid-cols-2">
-    <div v-for="d in divisions" :key="d.id" class="rounded-lg border border-slate-200 bg-white p-3 shadow-sm">
-      <div class="font-semibold text-slate-800">{{ d.leader_position || d.name }}</div>
-      <div class="text-xs text-slate-500">{{ d.leader_name }} · {{ d.name }}</div>
-      <span class="mt-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="badge(d.status_description)">{{ d.status_description }}</span>
-      <div class="mt-1 flex items-end justify-between gap-2">
-        <span class="text-xs text-slate-500">{{ d.status_note }}</span>
-        <button class="btn !px-2 !py-1 !text-xs" @click="open(d)">⇄ Ubah Status</button>
+  <ul class="divide-y divide-slate-200">
+    <li v-for="d in divisions" :key="d.id" class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+      <div class="min-w-0">
+        <div class="truncate font-medium">{{ d.leader_position || d.name }}</div>
+        <div class="truncate text-xs text-slate-500">{{ d.leader_name }}<template v-if="d.leader_position"> · {{ d.name }}</template></div>
+        <div class="mt-1.5 flex items-center gap-1.5 text-sm"><span class="h-2 w-2 shrink-0 rounded-full" :class="badge(d.status_description)"></span><span class="font-medium">{{ d.status_description }}</span></div>
+        <div v-if="d.status_note" class="text-xs text-slate-500">{{ d.status_note }}</div>
       </div>
-    </div>
-    <p v-if="!divisions?.length" class="col-span-full p-4 text-center text-sm text-slate-500">Belum ada bidang.</p>
-  </div>
-  <Modal v-if="target" :title="'Ubah Status — ' + (target.leader_position || target.name)" @close="target = null">
+      <button class="btn shrink-0" @click="open(d)">Ubah</button>
+    </li>
+    <li v-if="!divisions?.length" class="py-6 text-center text-sm text-slate-500">Belum ada bidang.</li>
+  </ul>
+  <Modal v-if="target" :title="'Status — ' + (target.leader_position || target.name)" @close="target = null">
     <div class="space-y-3">
       <p v-if="err" class="rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
-      <div><label class="lbl">Status kehadiran (badge besar di layar)</label><input v-model="f.status_description" class="inp" placeholder="mis. Kabid berhadir" /></div>
+      <div><label class="lbl">Status kehadiran</label><input v-model="f.status_description" class="inp" placeholder="mis. Kabid berhadir" /></div>
       <QuickFill @pick="(v) => (f.status_description = v)" />
       <div><label class="lbl">Catatan (opsional)</label><input v-model="f.status_note" class="inp" /></div>
-      <div class="flex justify-end gap-2"><button class="btn" @click="target = null">Batal</button><button class="btn-p" :disabled="busy" @click="save">Simpan status</button></div>
+      <div class="flex justify-end gap-2 pt-1"><button class="btn" @click="target = null">Batal</button><button class="btn-p" :disabled="busy" @click="save">Simpan</button></div>
     </div>
   </Modal>
 </template>

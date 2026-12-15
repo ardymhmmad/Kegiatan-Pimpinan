@@ -65,42 +65,43 @@ onMounted(load)
 defineExpose({ openNew })
 </script>
 <template>
-  <div class="grid gap-5 xl:grid-cols-5">
-    <section class="card xl:col-span-2">
-      <h3 class="mb-3 font-bold text-navy">Status Pimpinan Hari Ini</h3>
+  <div class="grid gap-4 lg:grid-cols-3">
+    <section class="card lg:col-span-1">
+      <h2 class="mb-3 text-sm font-semibold text-slate-500">Status pimpinan</h2>
       <StatusCards :divisions="scoped" @changed="emit('changed')" />
     </section>
-    <section class="card xl:col-span-3">
-      <h3 class="font-bold text-navy">{{ isToday ? 'Tabel Agenda Hari Ini - Real-Time' : 'Tabel Agenda' }}</h3>
-      <p class="mb-3 text-sm text-slate-500">Daftar Agenda {{ dateLabel }}</p>
-      <p v-if="err && !showForm" class="mb-3 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
-      <div class="overflow-x-auto"><table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold text-slate-600"><tr><th class="p-2">Waktu</th><th class="p-2">Pimpinan / Bidang</th><th class="p-2">Nama Kegiatan</th><th class="p-2">Lokasi</th><th class="p-2">Status</th><th class="p-2">Aksi</th></tr></thead>
-        <tbody>
-          <tr v-for="r in rows" :key="r.id" class="border-b align-top">
-            <td class="p-2 whitespace-nowrap">{{ fmtTime(r.start_time) }} -<br />{{ fmtTime(r.end_time) }}</td>
-            <td class="p-2">{{ divName(r.division_id) }}</td><td class="p-2">{{ r.event_name }}</td><td class="p-2">{{ r.location }}</td>
-            <td class="p-2"><span class="inline-block rounded-md px-2 py-0.5 text-xs font-semibold" :class="badge(r.attendance_status, 'soft')">{{ r.attendance_status }}</span></td>
-            <td class="p-2 whitespace-nowrap"><button class="mr-1 rounded bg-blue-600 px-2 py-1 text-white" title="Ubah" @click="edit(r)">✎</button><button class="rounded bg-red-600 px-2 py-1 text-white" title="Hapus" @click="remove(r)">🗑</button></td>
-          </tr>
-          <tr v-if="!rows.length"><td colspan="6" class="p-6 text-center text-slate-500">Belum ada agenda pada tanggal ini.</td></tr>
-        </tbody></table></div>
+    <section class="card lg:col-span-2">
+      <div class="mb-1 flex items-baseline justify-between gap-2"><h2 class="text-sm font-semibold text-slate-500">{{ isToday ? 'Agenda hari ini' : 'Agenda' }}</h2>
+        <span class="text-xs text-slate-400">{{ dateLabel }}</span></div>
+      <p v-if="err && !showForm" class="my-2 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
+      <ul class="divide-y divide-slate-200">
+        <li v-for="r in rows" :key="r.id" class="grid gap-x-4 gap-y-2 py-3 sm:grid-cols-[7rem_1fr_auto]">
+          <div class="text-sm font-medium tabular-nums">{{ fmtTime(r.start_time) }}–{{ fmtTime(r.end_time) }}</div>
+          <div class="min-w-0">
+            <div class="font-medium">{{ r.event_name }}</div>
+            <div class="text-sm text-slate-500">{{ r.location || '—' }}<template v-if="!divisionId"> · {{ divName(r.division_id) }}</template></div>
+            <div class="mt-1 flex items-center gap-1.5 text-sm"><span class="h-2 w-2 shrink-0 rounded-full" :class="badge(r.attendance_status)"></span>{{ r.attendance_status }}</div>
+          </div>
+          <div class="flex gap-2"><button class="btn" @click="edit(r)">Ubah</button><button class="btn-d" @click="remove(r)">Hapus</button></div>
+        </li>
+        <li v-if="!rows.length" class="py-8 text-center text-sm text-slate-500">Belum ada agenda pada tanggal ini.</li>
+      </ul>
     </section>
   </div>
-  <Modal v-if="showForm" :title="editId ? 'Ubah Kegiatan' : 'Tambah Kegiatan Baru'" @close="showForm = false">
+  <Modal v-if="showForm" :title="editId ? 'Ubah kegiatan' : 'Tambah kegiatan'" @close="showForm = false">
     <p v-if="err" class="mb-3 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
-    <div class="grid gap-3 md:grid-cols-2">
-      <div v-if="auth.isSuper && !divisionId" class="md:col-span-2"><label class="lbl">Bidang</label>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div v-if="auth.isSuper && !divisionId" class="sm:col-span-2"><label class="lbl">Bidang</label>
         <select v-model="f.division_id" class="inp"><option value="">— pilih bidang —</option><option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.name }}</option></select></div>
-      <div class="md:col-span-2"><label class="lbl">Nama kegiatan</label><input v-model="f.event_name" class="inp" /></div>
+      <div class="sm:col-span-2"><label class="lbl">Nama kegiatan</label><input v-model="f.event_name" class="inp" /></div>
       <div><label class="lbl">Mulai (WITA)</label><input v-model="f.start" type="datetime-local" class="inp" /></div>
       <div><label class="lbl">Selesai (WITA)</label><input v-model="f.end" type="datetime-local" class="inp" /></div>
       <div><label class="lbl">Lokasi</label><input v-model="f.location" class="inp" /></div>
       <div><label class="lbl">Keterangan (opsional)</label><input v-model="f.description" class="inp" /></div>
-      <div class="space-y-2 md:col-span-2"><label class="lbl">Status kehadiran agenda ini</label>
+      <div class="space-y-2 sm:col-span-2"><label class="lbl">Status kehadiran agenda ini</label>
         <input v-model="f.attendance_status" class="inp" placeholder="mis. Staf a.n. Budi berhadir" />
         <QuickFill @pick="(v) => (f.attendance_status = v)" /></div>
     </div>
-    <div class="mt-4 flex justify-end gap-2"><button class="btn" @click="showForm = false">Batal</button><button class="btn-p" :disabled="busy" @click="save">{{ editId ? 'Simpan perubahan' : 'Tambah agenda' }}</button></div>
+    <div class="mt-4 flex justify-end gap-2"><button class="btn" @click="showForm = false">Batal</button><button class="btn-p" :disabled="busy" @click="save">{{ editId ? 'Simpan' : 'Tambah' }}</button></div>
   </Modal>
 </template>

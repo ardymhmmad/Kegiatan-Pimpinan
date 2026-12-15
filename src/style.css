@@ -1,24 +1,12 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@layer base { body { @apply bg-slate-50 text-slate-800 antialiased; } }
 @layer components {
-  .inp { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy/40; }
-  .btn { @apply rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50; }
-  .btn-p { @apply rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-dark disabled:opacity-50; }
-  .btn-g { @apply rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700; }
-  .btn-d { @apply rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50; }
-  .card { @apply rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200; }
-  .lbl { @apply mb-1 block text-xs font-semibold text-slate-600; }
+  .inp { @apply h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-navy focus:outline-none focus:ring-1 focus:ring-navy sm:text-sm; }
+  .btn { @apply inline-flex items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50; }
+  .btn-p, .btn-g { @apply inline-flex items-center justify-center rounded-md bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark disabled:opacity-50; }
+  .btn-d { @apply inline-flex items-center justify-center rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50; }
+  .card { @apply rounded-lg border border-slate-200 bg-white p-4 sm:p-5; }
+  .lbl { @apply mb-1 block text-xs font-medium text-slate-500; }
 }
-.bg-geo {
-  background-color: #f3f6fb;
-  background-image:
-    linear-gradient(135deg, rgba(15,58,109,.05) 25%, transparent 25%),
-    linear-gradient(225deg, rgba(15,58,109,.035) 25%, transparent 25%),
-    linear-gradient(315deg, rgba(15,58,109,.05) 25%, transparent 25%),
-    linear-gradient(45deg, rgba(15,58,109,.035) 25%, transparent 25%);
-  background-size: 160px 160px;
-}
-@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.marquee { display: inline-flex; white-space: nowrap; animation: marquee 40s linear infinite; }

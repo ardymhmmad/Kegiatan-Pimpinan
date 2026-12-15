@@ -3,10 +3,11 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/stores/auth'
 import { badge } from '@/lib/badge'
-import { dayRange, fmtTime, fmtDateLong, toInput, fromInput, todayInput } from '@/lib/time'
+import { dayRange, fmtTime, toInput, fromInput, todayInput } from '@/lib/time'
 import QuickFill from './QuickFill.vue'
 import StatusCards from './StatusCards.vue'
 import Modal from './Modal.vue'
+import Icon from './Icon.vue'
 
 const props = defineProps({ divisions: Array, scoped: Array, divisionId: String, date: String, refreshKey: Number })
 const emit = defineEmits(['changed'])
@@ -16,7 +17,7 @@ const blank = () => ({ division_id: props.divisionId || '', event_name: '', loca
 const f = reactive(blank())
 const divName = (id) => props.divisions?.find((d) => d.id === id)?.name || '-'
 const isToday = computed(() => props.date === todayInput())
-const dateLabel = computed(() => fmtDateLong(new Date(props.date + 'T12:00:00+08:00')))
+const shortDate = computed(() => new Date(props.date + 'T12:00:00+08:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', year: 'numeric' }))
 
 async function load() {
   const [a, b] = dayRange(props.date)
@@ -65,27 +66,27 @@ onMounted(load)
 defineExpose({ openNew })
 </script>
 <template>
-  <div class="grid gap-4 lg:grid-cols-3">
-    <section class="card lg:col-span-1">
-      <h2 class="mb-3 text-sm font-semibold text-slate-500">Status pimpinan</h2>
+  <div class="grid gap-5 2xl:grid-cols-5">
+    <section class="card 2xl:col-span-2">
+      <h2 class="mb-4 text-lg font-semibold">Status Kehadiran Pimpinan Saat Ini</h2>
       <StatusCards :divisions="scoped" @changed="emit('changed')" />
     </section>
-    <section class="card lg:col-span-2">
-      <div class="mb-1 flex items-baseline justify-between gap-2"><h2 class="text-sm font-semibold text-slate-500">{{ isToday ? 'Agenda hari ini' : 'Agenda' }}</h2>
-        <span class="text-xs text-slate-400">{{ dateLabel }}</span></div>
-      <p v-if="err && !showForm" class="my-2 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
-      <ul class="divide-y divide-slate-200">
-        <li v-for="r in rows" :key="r.id" class="grid gap-x-4 gap-y-2 py-3 sm:grid-cols-[7rem_1fr_auto]">
-          <div class="text-sm font-medium tabular-nums">{{ fmtTime(r.start_time) }}–{{ fmtTime(r.end_time) }}</div>
-          <div class="min-w-0">
-            <div class="font-medium">{{ r.event_name }}</div>
-            <div class="text-sm text-slate-500">{{ r.location || '—' }}<template v-if="!divisionId"> · {{ divName(r.division_id) }}</template></div>
-            <div class="mt-1 flex items-center gap-1.5 text-sm"><span class="h-2 w-2 shrink-0 rounded-full" :class="badge(r.attendance_status)"></span>{{ r.attendance_status }}</div>
-          </div>
-          <div class="flex gap-2"><button class="btn" @click="edit(r)">Ubah</button><button class="btn-d" @click="remove(r)">Hapus</button></div>
-        </li>
-        <li v-if="!rows.length" class="py-8 text-center text-sm text-slate-500">Belum ada agenda pada tanggal ini.</li>
-      </ul>
+    <section class="card 2xl:col-span-3">
+      <h2 class="mb-4 text-lg font-semibold">{{ isToday ? 'Tabel Agenda Hari Ini - Real-Time' : 'Tabel Agenda' }} ({{ shortDate }})</h2>
+      <p v-if="err && !showForm" class="mb-3 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
+      <div class="overflow-x-auto"><table class="w-full min-w-[44rem] text-left text-sm">
+        <thead class="bg-slate-50 font-semibold text-slate-700"><tr><th class="p-3">Waktu</th><th class="p-3">Pimpinan / Bidang</th><th class="p-3">Nama Kegiatan</th><th class="p-3">Lokasi</th><th class="p-3">Status</th><th class="p-3">Aksi</th></tr></thead>
+        <tbody>
+          <tr v-for="r in rows" :key="r.id" class="border-b border-slate-200 align-middle">
+            <td class="whitespace-nowrap p-3">{{ fmtTime(r.start_time) }} -<br />{{ fmtTime(r.end_time) }}</td>
+            <td class="p-3">{{ divName(r.division_id) }}</td><td class="p-3">{{ r.event_name }}</td><td class="p-3">{{ r.location }}</td>
+            <td class="p-3"><span class="inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span></td>
+            <td class="whitespace-nowrap p-3"><div class="flex gap-2">
+              <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-blue-300 text-blue-600 hover:bg-blue-50" title="Ubah" aria-label="Ubah" @click="edit(r)"><Icon name="edit" :size="16" /></button>
+              <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-red-300 text-red-600 hover:bg-red-50" title="Hapus" aria-label="Hapus" @click="remove(r)"><Icon name="trash" :size="16" /></button></div></td>
+          </tr>
+          <tr v-if="!rows.length"><td colspan="6" class="p-8 text-center text-slate-500">Belum ada agenda pada tanggal ini.</td></tr>
+        </tbody></table></div>
     </section>
   </div>
   <Modal v-if="showForm" :title="editId ? 'Ubah kegiatan' : 'Tambah kegiatan'" @close="showForm = false">

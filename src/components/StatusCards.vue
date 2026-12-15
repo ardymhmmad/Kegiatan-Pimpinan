@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { badge } from '@/lib/badge'
 import Modal from './Modal.vue'
 import QuickFill from './QuickFill.vue'
+import Icon from './Icon.vue'
 defineProps({ divisions: Array })
 const emit = defineEmits(['changed'])
 const target = ref(null), f = ref({ status_description: '', status_note: '' }), err = ref(''), busy = ref(false)
@@ -22,19 +23,17 @@ async function save() {
 }
 </script>
 <template>
-  <ul class="divide-y divide-slate-200">
-    <li v-for="d in divisions" :key="d.id" class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-      <div class="min-w-0">
-        <div class="truncate font-medium">{{ d.leader_position || d.name }}</div>
-        <div class="truncate text-xs text-slate-500">{{ d.leader_name }}<template v-if="d.leader_position"> · {{ d.name }}</template></div>
-        <div class="mt-1.5 flex items-center gap-1.5 text-sm"><span class="h-2 w-2 shrink-0 rounded-full" :class="badge(d.status_description)"></span><span class="font-medium">{{ d.status_description }}</span></div>
-        <div v-if="d.status_note" class="text-xs text-slate-500">{{ d.status_note }}</div>
-      </div>
-      <button class="btn shrink-0" @click="open(d)">Ubah</button>
-    </li>
-    <li v-if="!divisions?.length" class="py-6 text-center text-sm text-slate-500">Belum ada bidang.</li>
-  </ul>
-  <Modal v-if="target" :title="'Status — ' + (target.leader_position || target.name)" @close="target = null">
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div v-for="d in divisions" :key="d.id" class="flex flex-col rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="text-lg font-semibold leading-tight">{{ d.leader_position || d.name }}</div>
+      <div class="text-sm text-slate-500">{{ d.leader_name }}</div>
+      <div class="mt-2"><span class="inline-block rounded-full px-3 py-1 text-sm font-semibold text-white" :class="badge(d.status_description)">{{ d.status_description }}</span></div>
+      <div v-if="d.status_note" class="mt-1 text-xs text-slate-500">{{ d.status_note }}</div>
+      <button class="btn mt-auto w-full !mt-3" @click="open(d)"><Icon name="edit" :size="16" />Ubah Status</button>
+    </div>
+    <p v-if="!divisions?.length" class="col-span-full py-6 text-center text-sm text-slate-500">Belum ada bidang.</p>
+  </div>
+  <Modal v-if="target" :title="'Ubah Status — ' + (target.leader_position || target.name)" @close="target = null">
     <div class="space-y-3">
       <p v-if="err" class="rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
       <div><label class="lbl">Status kehadiran</label><input v-model="f.status_description" class="inp" placeholder="mis. Kabid berhadir" /></div>

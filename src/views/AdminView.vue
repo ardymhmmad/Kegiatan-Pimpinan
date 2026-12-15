@@ -9,8 +9,10 @@ import StatusCards from '@/components/StatusCards.vue'
 import DivisionManager from '@/components/DivisionManager.vue'
 import UserManager from '@/components/UserManager.vue'
 import Icon from '@/components/Icon.vue'
+import SettingsManager from '@/components/SettingsManager.vue'
+import { useSettings } from '@/stores/settings'
 
-const auth = useAuth(), router = useRouter()
+const auth = useAuth(), router = useRouter(), settings = useSettings()
 const divisions = ref([]), selected = ref(''), tab = ref('jadwal'), err = ref(''), date = ref(todayInput()), refreshKey = ref(0), sm = ref(null)
 let channel = null
 const current = computed(() => divisions.value.find((d) => d.id === selected.value) || null)
@@ -19,13 +21,14 @@ const dateLabel = computed(() => fmtDateLong(new Date(date.value + 'T12:00:00+08
 const initials = computed(() => (auth.profile?.full_name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
 const menu = computed(() => [
   { k: 'jadwal', t: 'Manajemen Jadwal', i: 'calendar' }, { k: 'status', t: 'Status Pimpinan', i: 'user' },
-  ...(auth.isSuper ? [{ k: 'bidang', t: 'Master Bidang/Divisi', i: 'grid' }, { k: 'akun', t: 'Manajemen User/Staf', i: 'users' }] : []),
+  ...(auth.isSuper ? [{ k: 'bidang', t: 'Master Bidang/Divisi', i: 'grid' }, { k: 'akun', t: 'Manajemen User/Staf', i: 'users' }, { k: 'pengaturan', t: 'Pengaturan Sistem', i: 'cog' }] : []),
 ])
 const heads = {
   jadwal: ['Manajemen Agenda & Status Pimpinan', 'Kelola aktivitas harian pimpinan lintas bidang BPKAD Provinsi Kalimantan Selatan'],
   status: ['Status Pimpinan', 'Ubah status kehadiran pimpinan yang tampil di layar ruangan'],
   bidang: ['Master Bidang/Divisi', 'Kelola bidang, nama pimpinan, dan slug URL layar display'],
   akun: ['Manajemen User/Staf', 'Kelola akun Superadmin dan Staff Bidang'],
+  pengaturan: ['Pengaturan Sistem', 'Kelola logo serta teks header dan footer layar display, halaman login, dan admin'],
 }
 async function loadDivisions() {
   const { data, error } = await supabase.from('divisions').select('*').order('name')
@@ -49,8 +52,8 @@ onUnmounted(() => { if (channel) supabase.removeChannel(channel) })
   <div class="flex min-h-screen flex-col">
     <header class="flex items-center justify-between gap-3 bg-navy px-4 py-3 text-white sm:px-6">
       <div class="flex min-w-0 items-center gap-3">
-        <img src="/logo-placeholder.svg" class="h-10 w-10 shrink-0 sm:h-11 sm:w-11" alt="Logo" />
-        <div class="min-w-0 leading-tight"><div class="truncate text-lg font-bold sm:text-xl">BPKAD PROV. KALSEL</div><div class="truncate text-xs uppercase text-blue-100 sm:text-sm">Sistem Jadwal Kegiatan Pimpinan</div></div>
+        <img :src="settings.logo" class="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11" alt="Logo" @error="settings.logoError()" />
+        <div class="min-w-0 leading-tight"><div class="truncate text-base font-bold sm:text-lg">{{ settings.s.institution_line_2 }}</div><div class="truncate text-xs uppercase text-blue-100 sm:text-sm">{{ settings.s.display_title }}</div></div>
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <div class="hidden text-right leading-tight sm:block"><div class="font-semibold">{{ auth.profile?.full_name }} ({{ auth.isSuper ? 'Superadmin' : 'Staff Bidang' }})</div>
@@ -89,6 +92,7 @@ onUnmounted(() => { if (channel) supabase.removeChannel(channel) })
         <section v-else-if="tab === 'status'" class="card"><h2 class="mb-4 text-lg font-semibold">Status Kehadiran Pimpinan Saat Ini</h2><StatusCards :divisions="scoped" @changed="loadDivisions" /></section>
         <DivisionManager v-else-if="tab === 'bidang'" :divisions="divisions" @changed="loadDivisions" />
         <UserManager v-else-if="tab === 'akun'" :divisions="divisions" />
+        <SettingsManager v-else-if="tab === 'pengaturan' && auth.isSuper" />
       </main>
     </div>
   </div>

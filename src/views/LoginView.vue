@@ -2,8 +2,9 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '@/stores/auth'
+import { useSettings } from '@/stores/settings'
 import Icon from '@/components/Icon.vue'
-const auth = useAuth(), router = useRouter()
+const auth = useAuth(), router = useRouter(), settings = useSettings()
 const email = ref(''), password = ref(''), err = ref(''), busy = ref(false), show = ref(false)
 async function submit() {
   err.value = ''; busy.value = true
@@ -15,9 +16,9 @@ async function submit() {
 <template>
   <div class="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-200 p-4">
     <div class="w-full max-w-[34rem] rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-100 sm:p-10">
-      <img src="/logo-placeholder.svg" class="mx-auto h-24 w-24" alt="Logo Provinsi Kalimantan Selatan" />
-      <div class="mt-6 text-center text-sm font-semibold uppercase leading-snug text-slate-800 sm:text-base">Pemerintah Provinsi Kalimantan Selatan<br />Badan Pengelola Keuangan dan Aset Daerah (BPKAD)</div>
-      <h1 class="mt-5 text-center text-xl font-extrabold uppercase text-navy sm:text-3xl">Sistem Jadwal Kegiatan Pimpinan</h1>
+      <img :src="settings.logo" class="mx-auto h-24 w-24 object-contain" alt="Logo instansi" @error="settings.logoError()" />
+      <div class="mt-6 text-center text-sm font-semibold uppercase leading-snug text-slate-800 sm:text-base">{{ settings.s.institution_line_1 }}<br />{{ settings.s.institution_line_2 }}</div>
+      <h1 class="mt-5 text-center text-xl font-extrabold uppercase text-navy sm:text-3xl">{{ settings.s.display_title }}</h1>
       <p class="mt-1 text-center text-slate-500">Portal Operator &amp; Staf Bidang</p>
       <hr class="my-6" />
       <div class="space-y-4">

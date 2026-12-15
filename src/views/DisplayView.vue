@@ -5,7 +5,9 @@ import { supabase } from '@/lib/supabase'
 import { badge } from '@/lib/badge'
 import { dayRange, todayInput, fmtTime, fmtClock, fmtDateLong } from '@/lib/time'
 import Icon from '@/components/Icon.vue'
+import { useSettings } from '@/stores/settings'
 
+const settings = useSettings()
 const slug = useRoute().params.slug
 const division = ref(null), schedules = ref([]), error = ref(''), now = ref(new Date()), live = ref(false), narrow = ref(innerWidth < 900)
 const isFs = ref(false), fsErr = ref('')
@@ -73,15 +75,16 @@ const info = computed(() => {
   const a = n ? `${state(n) === 'now' ? 'Sedang berlangsung' : 'Agenda berikutnya'}: ${fmtTime(n.start_time)} ${n.event_name}` : 'Tidak ada agenda berikutnya hari ini'
   return `${a} • Hubungi Subbagian Umum & Kepegawaian BPKAD Kalsel untuk koordinasi lintas bidang`
 })
+const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 0.22))
 </script>
 <template>
   <!-- Layar sempit / HP -->
   <div v-if="narrow" class="min-h-screen bg-slate-100 pb-6">
-    <div class="relative bg-navy px-4 py-2 text-center text-xs font-bold uppercase text-white">Sistem Jadwal Kegiatan Pimpinan — BPKAD Prov. Kalsel
+    <div class="relative bg-navy px-4 py-2 text-center text-xs font-bold uppercase text-white">{{ settings.s.top_banner_text }}
       <button class="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/40 p-1" :aria-label="isFs ? 'Keluar layar penuh' : 'Layar penuh'" @click="toggleFs"><Icon :name="isFs ? 'min' : 'max'" :size="14" /></button></div>
     <div class="space-y-3 p-3">
       <div class="flex items-center justify-between gap-3 rounded-xl bg-white p-3 shadow-sm">
-        <div class="flex items-center gap-2"><img src="/logo-placeholder.svg" class="h-10 w-10" alt="Logo" /><div class="text-[11px] font-semibold leading-tight">BPKAD<br />PROV. KALSEL</div></div>
+        <div class="flex items-center gap-2"><img :src="settings.logo" class="h-10 w-10 object-contain" alt="Logo" @error="settings.logoError()" /><div class="text-[11px] font-semibold leading-tight">{{ settings.s.institution_line_1 }}<br />{{ settings.s.institution_line_2 }}</div></div>
         <div class="text-right"><div class="font-mono text-2xl font-bold tabular-nums">{{ fmtClock(now) }}</div><div class="text-xs text-slate-500">{{ fmtDateLong(now) }}</div></div>
       </div>
       <p v-if="error" class="py-8 text-center text-red-600">{{ error }}</p>
@@ -104,7 +107,7 @@ const info = computed(() => {
             <li v-if="!shown.length" class="py-6 text-center text-slate-400">Tidak ada agenda hari ini</li>
           </ul>
         </div>
-        <p class="px-1 text-xs text-slate-500">INFORMASI: {{ info }}</p>
+        <p class="px-1 text-xs text-slate-500">{{ settings.s.footer_running_text }}</p>
         <p v-if="fsErr" class="px-1 text-xs text-red-600">{{ fsErr }}</p>
       </template>
     </div>
@@ -114,15 +117,15 @@ const info = computed(() => {
   <div v-else class="flex h-screen w-screen items-center justify-center overflow-hidden bg-black">
     <div class="flex flex-col overflow-hidden bg-slate-100 text-slate-900" style="width: 120rem; height: 67.5rem">
       <div class="relative bg-navy py-3 text-center text-2xl font-extrabold uppercase text-white" style="height: 3.5rem">
-        Sistem Jadwal Kegiatan Pimpinan - BPKAD Provinsi Kalimantan Selatan
+        {{ settings.s.top_banner_text }}
         <button class="absolute right-6 top-1/2 flex -translate-y-1/2 items-center gap-2 rounded border border-white/40 px-3 py-0.5 text-lg font-normal normal-case text-white/70 hover:bg-white/10 hover:text-white" title="Tombol F" @click="toggleFs">
           <Icon :name="isFs ? 'min' : 'max'" :size="20" />{{ isFs ? 'Keluar Layar Penuh' : 'Layar Penuh' }}</button>
       </div>
       <div class="flex min-h-0 flex-1 flex-col gap-6 px-6 py-6">
         <header class="grid shrink-0 grid-cols-3 items-center rounded-2xl bg-white px-10 shadow" style="height: 9.5rem">
-          <div class="flex items-center gap-5"><img src="/logo-placeholder.svg" class="h-28 w-24 object-contain" alt="Logo" />
-            <div class="text-2xl leading-snug"><div class="text-slate-700">PEMERINTAH PROVINSI<br />KALIMANTAN SELATAN</div><div class="font-extrabold">BADAN PENGELOLA KEUANGAN<br />DAN ASET DAERAH (BPKAD)</div></div></div>
-          <div class="text-center"><div class="text-5xl font-extrabold">JADWAL KEGIATAN PIMPINAN</div><div class="mt-1 text-3xl uppercase text-slate-500">{{ division?.name }}</div></div>
+          <div class="flex items-center gap-5"><img :src="settings.logo" class="h-28 w-24 object-contain" alt="Logo" @error="settings.logoError()" />
+            <div class="text-2xl leading-snug"><div class="text-slate-700">{{ settings.s.institution_line_1 }}</div><div class="font-extrabold">{{ settings.s.institution_line_2 }}</div></div></div>
+          <div class="text-center"><div class="text-5xl font-extrabold">{{ settings.s.display_title }}</div><div class="mt-1 text-3xl uppercase text-slate-500">{{ division?.name }}</div></div>
           <div class="text-right"><div class="text-6xl font-extrabold tabular-nums">{{ fmtClock(now) }}</div><div class="text-2xl text-slate-600">{{ fmtDateLong(now) }}</div></div>
         </header>
         <div v-if="error" class="m-auto text-5xl font-semibold text-red-600">{{ error }}</div>
@@ -153,7 +156,7 @@ const info = computed(() => {
         </template>
       </div>
       <footer class="flex shrink-0 items-center justify-between gap-6 bg-navy px-8 text-xl text-white" style="height: 3.5rem">
-        <span class="truncate">INFORMASI: {{ info }}</span>
+        <div class="min-w-0 flex-1 overflow-hidden"><div class="marquee" :style="{ animationDuration: dur + 's' }"><span class="pr-32">{{ settings.s.footer_running_text }}</span><span class="pr-32">{{ settings.s.footer_running_text }}</span></div></div>
         <span class="flex shrink-0 items-center gap-2 text-base text-blue-100"><span v-if="fsErr" class="text-amber-300">{{ fsErr }}</span><span class="h-3 w-3 rounded-full" :class="live ? 'bg-emerald-400' : 'bg-red-500'"></span>{{ live ? 'Realtime' : 'Menyambung…' }}</span>
       </footer>
     </div>

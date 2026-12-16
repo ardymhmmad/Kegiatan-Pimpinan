@@ -3,7 +3,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/stores/auth'
 import { badge } from '@/lib/badge'
-import { dayRange, fmtRange, toInput, fromInput, todayInput } from '@/lib/time'
+import { dayRange, fmtTimeCol, fmtDayRange, isMultiDay, toInput, fromInput, todayInput } from '@/lib/time'
 import QuickFill from './QuickFill.vue'
 import StatusCards from './StatusCards.vue'
 import Modal from './Modal.vue'
@@ -21,7 +21,8 @@ const shortDate = computed(() => new Date(props.date + 'T12:00:00+08:00').toLoca
 
 async function load() {
   const [a, b] = dayRange(props.date)
-  let q = supabase.from('schedules').select('*').gte('start_time', a).lt('start_time', b).order('start_time')
+  // kegiatan lintas hari tampil pada setiap tanggal dalam rentangnya
+  let q = supabase.from('schedules').select('*').lt('start_time', b).or(`end_time.gte.${a},and(end_time.is.null,start_time.gte.${a})`).order('start_time')
   if (props.divisionId) q = q.eq('division_id', props.divisionId)
   const { data, error } = await q
   if (error) { err.value = error.message; return }
@@ -77,7 +78,7 @@ defineExpose({ openNew })
         <thead class="bg-slate-50 font-semibold text-slate-700"><tr><th class="p-3">Waktu</th><th class="p-3">Pimpinan / Bidang</th><th class="p-3">Nama Kegiatan</th><th class="p-3">Lokasi</th><th class="p-3">Status</th><th class="p-3">Aksi</th></tr></thead>
         <tbody>
           <tr v-for="r in rows" :key="r.id" class="border-b border-slate-200 align-middle">
-            <td class="whitespace-nowrap p-3">{{ fmtRange(r.start_time, r.end_time, ' WITA') }}</td>
+            <td class="p-3"><div class="whitespace-nowrap">{{ fmtTimeCol(r.start_time, r.end_time) }}</div><div v-if="isMultiDay(r.start_time, r.end_time)" class="text-xs text-slate-500">{{ fmtDayRange(r.start_time, r.end_time) }}</div></td>
             <td class="p-3">{{ divName(r.division_id) }}</td><td class="p-3">{{ r.event_name }}</td><td class="p-3">{{ r.location }}</td>
             <td class="p-3"><span class="inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span></td>
             <td class="whitespace-nowrap p-3"><div class="flex gap-2">

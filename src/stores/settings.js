@@ -17,6 +17,12 @@ export const useSettings = defineStore('settings', () => {
   // Teks kosong -> otomatis memakai default
   const s = computed(() => Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, (row.value?.[k] || '').trim() || DEFAULTS[k]])))
   const logo = computed(() => (row.value?.logo_url && !logoFailed.value ? row.value.logo_url : DEFAULT_LOGO))
+  // Musik latar (kolom baru dari migrasi 004; bila belum dijalankan => tidak ada musik)
+  const music = computed(() => ({
+    url: row.value?.bg_music_url || '',
+    enabled: row.value?.bg_music_enabled ?? true,
+    volume: Math.min(100, Math.max(0, Number(row.value?.bg_music_volume ?? 40))),
+  }))
 
   function apply(r) {
     if ((r?.logo_url || null) !== (row.value?.logo_url || null)) logoFailed.value = false
@@ -34,5 +40,5 @@ export const useSettings = defineStore('settings', () => {
       .subscribe()
   }
   function logoError() { logoFailed.value = true; console.error('Logo gagal dimuat, memakai logo default') }
-  return { row, error, s, logo, apply, load, subscribe, logoError }
+  return { row, error, s, logo, music, apply, load, subscribe, logoError }
 })

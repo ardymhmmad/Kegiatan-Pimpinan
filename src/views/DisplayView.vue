@@ -104,6 +104,11 @@ watch([() => music.value.enabled, () => music.value.volume, muted], syncMusic)
 const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 0.22))
 // Baris 1 kop selalu satu baris: font mengecil otomatis bila teksnya panjang
 const line1Size = computed(() => Math.min(1.25, Math.max(0.7, (1.25 * 40) / settings.s.institution_line_1.length)) + 'rem')
+// Nama pimpinan menyesuaikan panjang teks agar selalu pas dalam pembungkusnya
+const leaderNameSize = computed(() => {
+  const len = (division.value?.leader_name || '').length
+  return Math.min(3.5, Math.max(2.1, (3.5 * 22) / Math.max(len, 1))) + 'rem'
+})
 </script>
 <template>
   <!-- Layar sempit / HP -->
@@ -163,11 +168,14 @@ const line1Size = computed(() => Math.min(1.25, Math.max(0.7, (1.25 * 40) / sett
         </header>
         <div v-if="error" class="m-auto text-5xl font-semibold text-red-600">{{ error }}</div>
         <template v-else-if="division">
-          <section class="flex shrink-0 items-center justify-between gap-10 rounded-2xl bg-white px-10 shadow" style="height: 10rem">
-            <div><div class="text-3xl uppercase text-slate-500">{{ division.leader_position }}</div><div class="mt-1 text-6xl font-extrabold leading-tight">{{ division.leader_name }}</div></div>
-            <div class="w-[46%]">
-              <div class="rounded-xl py-3 text-center text-7xl font-extrabold leading-tight text-white shadow" :class="badge(division.status_description)">✓ {{ division.status_description }}</div>
-              <div v-if="division.status_note" class="mt-1 text-center text-2xl text-slate-500">Catatan: {{ division.status_note }}</div>
+          <section class="flex shrink-0 items-center justify-between gap-8 rounded-2xl bg-white px-10 py-5 shadow" style="min-height: 10rem">
+            <div class="min-w-0 flex-1">
+              <div class="text-2xl font-semibold uppercase tracking-wide text-slate-500">{{ division.leader_position }}</div>
+              <div class="mt-1.5 break-words font-extrabold leading-tight text-slate-900" :style="{ fontSize: leaderNameSize }">{{ division.leader_name }}</div>
+            </div>
+            <div class="w-[44%] shrink-0">
+              <div class="rounded-xl px-4 py-3 text-center text-6xl font-extrabold leading-tight text-white shadow" :class="badge(division.status_description)">✓ {{ division.status_description }}</div>
+              <div v-if="division.status_note" class="mt-1.5 text-center text-2xl text-slate-500">Catatan: {{ division.status_note }}</div>
             </div>
           </section>
           <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow">

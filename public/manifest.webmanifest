@@ -1,0 +1,9 @@
+{
+  "name": "Jadwal Kegiatan Pimpinan - BPKAD Kalsel",
+  "short_name": "Jadwal Pimpinan",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0F3A6D",
+  "icons": [{ "src": "/logo-placeholder.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

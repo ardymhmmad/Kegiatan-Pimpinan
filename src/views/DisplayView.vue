@@ -11,7 +11,7 @@ const MAX_AGENDA = 7
 const settings = useSettings()
 const slug = useRoute().params.slug
 const division = ref(null), schedules = ref([]), error = ref(''), now = ref(new Date()), live = ref(false), narrow = ref(innerWidth < 900)
-const isFs = ref(false), fsErr = ref('')
+const isFs = ref(false), fsErr = ref(''), fsInfo = ref('')
 let channel = null, tick = null, poll = null
 
 async function fetchDivision() {
@@ -46,17 +46,26 @@ function fit() {
   narrow.value = innerWidth < 900
   document.documentElement.style.fontSize = narrow.value ? '' : Math.min(innerWidth, (innerHeight * 16) / 9) / 120 + 'px'
 }
+const fsActive = () => document.fullscreenElement || document.webkitFullscreenElement
 async function toggleFs() {
-  fsErr.value = ''
+  fsErr.value = ''; fsInfo.value = ''
+  const el = document.documentElement
+  const req = el.requestFullscreen || el.webkitRequestFullscreen // Safari lama memakai awalan webkit
+  const exit = document.exitFullscreen || document.webkitExitFullscreen
+  if (!req) { // iPhone/iOS Safari tidak mendukung Fullscreen API untuk halaman web
+    fsInfo.value = 'Browser ini (iPhone/Safari) tidak mendukung layar penuh. Untuk tampilan penuh: ketuk tombol Bagikan → "Tambah ke Layar Utama", lalu buka halaman dari ikon di layar utama.'
+    setTimeout(() => (fsInfo.value = ''), 20000)
+    return
+  }
   try {
-    if (document.fullscreenElement) await document.exitFullscreen()
-    else await document.documentElement.requestFullscreen()
-  } catch (e) { fsErr.value = 'Layar penuh tidak tersedia: ' + e.message; console.error(e) }
+    if (fsActive()) await exit.call(document)
+    else await req.call(el)
+  } catch (e) { fsErr.value = 'Layar penuh gagal diaktifkan: ' + e.message; console.error(e) }
 }
-const onFs = () => (isFs.value = !!document.fullscreenElement)
+const onFs = () => (isFs.value = !!fsActive())
 const onKey = (e) => { if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFs() }
 onMounted(async () => {
-  fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); document.addEventListener('fullscreenchange', onFs)
+  fit(); addEventListener('resize', fit); addEventListener('keydown', onKey); document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs)
   await refresh()
   if (division.value) subscribe()
   syncMusic()
@@ -64,7 +73,7 @@ onMounted(async () => {
   poll = setInterval(refresh, 60000) // cadangan bila WebSocket putus & pergantian hari
 })
 onUnmounted(() => {
-  removeEventListener('resize', fit); removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onFs)
+  removeEventListener('resize', fit); removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('webkitfullscreenchange', onFs)
   document.documentElement.style.fontSize = ''; disarm(); if (audioEl.value) audioEl.value.pause()
   clearInterval(tick); clearInterval(poll); if (channel) supabase.removeChannel(channel)
 })
@@ -104,11 +113,6 @@ watch([() => music.value.enabled, () => music.value.volume, muted], syncMusic)
 const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 0.22))
 // Baris 1 kop selalu satu baris: font mengecil otomatis bila teksnya panjang
 const line1Size = computed(() => Math.min(1.25, Math.max(0.7, (1.25 * 40) / settings.s.institution_line_1.length)) + 'rem')
-// Nama pimpinan menyesuaikan panjang teks agar selalu pas dalam pembungkusnya
-const leaderNameSize = computed(() => {
-  const len = (division.value?.leader_name || '').length
-  return Math.min(3.5, Math.max(2.1, (3.5 * 22) / Math.max(len, 1))) + 'rem'
-})
 </script>
 <template>
   <!-- Layar sempit / HP -->
@@ -118,6 +122,7 @@ const leaderNameSize = computed(() => {
       <button v-if="musicOn" class="absolute right-10 top-1/2 -translate-y-1/2 rounded border border-white/40 p-1" aria-label="Bisukan / aktifkan suara" @click="toggleMute"><Icon :name="muted ? 'volumex' : 'volume'" :size="14" /></button>
       <button class="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-white/40 p-1" :aria-label="isFs ? 'Keluar layar penuh' : 'Layar penuh'" @click="toggleFs"><Icon :name="isFs ? 'min' : 'max'" :size="14" /></button></div>
     <div class="space-y-3 p-3">
+      <p v-if="fsInfo" class="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">{{ fsInfo }}</p>
       <div class="flex items-center justify-between gap-3 rounded-xl bg-white p-3 shadow-sm">
         <div class="flex items-center gap-2"><img :src="settings.logo" class="h-10 w-10 object-contain" alt="Logo" @error="settings.logoError()" /><div class="text-[11px] font-semibold leading-tight">{{ settings.s.institution_line_1 }}<br />{{ settings.s.institution_line_2 }}</div></div>
         <div class="text-right"><div class="font-mono text-2xl font-bold tabular-nums">{{ fmtClock(now) }}</div><div class="text-xs text-slate-500">{{ fmtDateLong(now) }}</div></div>
@@ -168,14 +173,11 @@ const leaderNameSize = computed(() => {
         </header>
         <div v-if="error" class="m-auto text-5xl font-semibold text-red-600">{{ error }}</div>
         <template v-else-if="division">
-          <section class="flex shrink-0 items-center justify-between gap-8 rounded-2xl bg-white px-10 py-5 shadow" style="min-height: 10rem">
-            <div class="min-w-0 flex-1">
-              <div class="text-2xl font-semibold uppercase tracking-wide text-slate-500">{{ division.leader_position }}</div>
-              <div class="mt-1.5 break-words font-extrabold leading-tight text-slate-900" :style="{ fontSize: leaderNameSize }">{{ division.leader_name }}</div>
-            </div>
-            <div class="w-[44%] shrink-0">
-              <div class="rounded-xl px-4 py-3 text-center text-6xl font-extrabold leading-tight text-white shadow" :class="badge(division.status_description)">✓ {{ division.status_description }}</div>
-              <div v-if="division.status_note" class="mt-1.5 text-center text-2xl text-slate-500">Catatan: {{ division.status_note }}</div>
+          <section class="flex shrink-0 items-center justify-between gap-10 rounded-2xl bg-white px-10 shadow" style="height: 10rem">
+            <div><div class="text-3xl uppercase text-slate-500">{{ division.leader_position }}</div><div class="mt-1 text-6xl font-extrabold leading-tight">{{ division.leader_name }}</div></div>
+            <div class="w-[46%]">
+              <div class="rounded-xl py-3 text-center text-7xl font-extrabold leading-tight text-white shadow" :class="badge(division.status_description)">✓ {{ division.status_description }}</div>
+              <div v-if="division.status_note" class="mt-1 text-center text-2xl text-slate-500">Catatan: {{ division.status_note }}</div>
             </div>
           </section>
           <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow">
@@ -200,7 +202,7 @@ const leaderNameSize = computed(() => {
       <button v-if="musicOn && needsClick" class="absolute bottom-[4.5rem] right-6 z-10 flex items-center gap-3 rounded-full bg-navy/95 px-6 py-3 text-xl font-semibold text-white shadow-xl ring-1 ring-white/30 hover:bg-navy" @click.stop="onGesture"><Icon name="volume" :size="26" />Klik untuk Aktifkan Suara Latar</button>
       <footer class="flex shrink-0 items-center justify-between gap-6 bg-navy px-8 text-xl text-white" style="height: 3.5rem">
         <div class="min-w-0 flex-1 overflow-hidden"><div class="marquee" :style="{ animationDuration: dur + 's' }"><span class="pr-32">{{ settings.s.footer_running_text }}</span><span class="pr-32">{{ settings.s.footer_running_text }}</span></div></div>
-        <span class="flex shrink-0 items-center gap-2 text-base text-blue-100"><span v-if="fsErr" class="text-amber-300">{{ fsErr }}</span><span v-if="musicErr" class="text-amber-300">{{ musicErr }}</span><span class="h-3 w-3 rounded-full" :class="live ? 'bg-emerald-400' : 'bg-red-500'"></span>{{ live ? 'Realtime' : 'Menyambung…' }}</span>
+        <span class="flex shrink-0 items-center gap-2 text-base text-blue-100"><span v-if="fsErr" class="text-amber-300">{{ fsErr }}</span><span v-if="fsInfo" class="text-amber-300">{{ fsInfo }}</span><span v-if="musicErr" class="text-amber-300">{{ musicErr }}</span><span class="h-3 w-3 rounded-full" :class="live ? 'bg-emerald-400' : 'bg-red-500'"></span>{{ live ? 'Realtime' : 'Menyambung…' }}</span>
       </footer>
     </div>
   </div>

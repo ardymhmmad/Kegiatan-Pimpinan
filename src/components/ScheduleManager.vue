@@ -3,7 +3,7 @@ import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/stores/auth'
 import { theme } from '@/lib/badge'
-import { dayRange, fmtTimeCol, fmtDayRange, toInput, fromInput, todayInput } from '@/lib/time'
+import { dayRange, fmtTimeCol, fmtDayRange, toInput, fromInput, todayInput, isAllDay, isMultiDay, toDateInput, allDayStart, allDayEnd } from '@/lib/time'
 import QuickFill from './QuickFill.vue'
 import StatusCards from './StatusCards.vue'
 import Modal from './Modal.vue'
@@ -16,10 +16,12 @@ const MODES = [{ k: 'today', t: 'Hari Ini' }, { k: 'upcoming', t: 'Mendatang' },
 const mode = ref('today'), date = ref(todayInput()), now = ref(new Date())
 const rows = ref([]), err = ref(''), busy = ref(false), editId = ref(null), showForm = ref(false), delTarget = ref(null)
 let tick = null
-const blank = () => ({ division_id: props.divisionId || '', event_name: '', location: '', start: '', end: '', attendance_status: 'Kabid berhadir', description: '' })
+const blank = () => ({ division_id: props.divisionId || '', event_name: '', location: '', allDay: false, startDate: '', endDate: '', start: '', end: '', attendance_status: 'Kabid berhadir', description: '' })
 const f = reactive(blank())
 const divName = (id) => props.divisions?.find((d) => d.id === id)?.name || '-'
 const shortDate = computed(() => new Date(date.value + 'T12:00:00+08:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', year: 'numeric' }))
+// Pratinjau tanggal untuk kegiatan tanpa jam, mis. "Rabu, 16 Des 2026 s.d. Jum'at, 18 Des 2026"
+const allDayPreview = computed(() => (f.allDay && f.startDate ? fmtDayRange(allDayStart(f.startDate), allDayEnd(f.endDate && f.endDate >= f.startDate ? f.endDate : f.startDate)) : ''))
 const title = computed(() => ({ today: 'Tabel Agenda Hari Ini - Real-Time', upcoming: 'Agenda Mendatang', all: 'Semua Agenda', date: `Agenda ${shortDate.value}` })[mode.value])
 const endOf = (r) => (r.end_time ? new Date(r.end_time) : new Date(new Date(r.start_time).getTime() + 3600e3))
 const isLive = (r) => now.value >= new Date(r.start_time) && now.value <= endOf(r)
@@ -45,17 +47,27 @@ function onDate() { if (date.value) { mode.value = 'date'; load() } }
 function openNew() { editId.value = null; Object.assign(f, blank()); err.value = ''; showForm.value = true }
 function edit(r) {
   editId.value = r.id; err.value = ''
-  Object.assign(f, { division_id: r.division_id, event_name: r.event_name, location: r.location, start: toInput(r.start_time), end: r.end_time ? toInput(r.end_time) : '', attendance_status: r.attendance_status, description: r.description || '' })
+  const ad = isAllDay(r.start_time, r.end_time)
+  Object.assign(f, { division_id: r.division_id, event_name: r.event_name, location: r.location, allDay: ad, startDate: toDateInput(r.start_time), endDate: ad && isMultiDay(r.start_time, r.end_time) ? toDateInput(r.end_time) : '', start: ad ? '' : toInput(r.start_time), end: !ad && r.end_time ? toInput(r.end_time) : '', attendance_status: r.attendance_status, description: r.description || '' })
   showForm.value = true
 }
 async function save() {
   err.value = ''
   const division_id = auth.isSuper ? (props.divisionId || f.division_id) : auth.profile?.division_id
   if (!division_id) { err.value = 'Pilih bidang terlebih dahulu.'; return }
-  if (!f.event_name.trim() || !f.start) { err.value = 'Nama kegiatan dan waktu mulai wajib diisi.'; return }
-  if (f.end && f.end < f.start) { err.value = 'Waktu selesai tidak boleh sebelum waktu mulai.'; return }
+  if (!f.event_name.trim()) { err.value = 'Nama kegiatan wajib diisi.'; return }
+  let start_time, end_time
+  if (f.allDay) { // kegiatan tanpa jam: cukup tanggal mulai (dan tanggal selesai bila lebih dari satu hari)
+    if (!f.startDate) { err.value = 'Tanggal mulai wajib diisi.'; return }
+    if (f.endDate && f.endDate < f.startDate) { err.value = 'Tanggal selesai tidak boleh sebelum tanggal mulai.'; return }
+    start_time = allDayStart(f.startDate); end_time = allDayEnd(f.endDate || f.startDate)
+  } else {
+    if (!f.start) { err.value = 'Waktu mulai wajib diisi.'; return }
+    if (f.end && f.end < f.start) { err.value = 'Waktu selesai tidak boleh sebelum waktu mulai.'; return }
+    start_time = fromInput(f.start); end_time = f.end ? fromInput(f.end) : null
+  }
   const payload = {
-    division_id, event_name: f.event_name.trim(), location: f.location.trim(), start_time: fromInput(f.start), end_time: f.end ? fromInput(f.end) : null,
+    division_id, event_name: f.event_name.trim(), location: f.location.trim(), start_time, end_time,
     attendance_status: f.attendance_status.trim() || 'Kabid berhadir', description: f.description.trim() || null,
   }
   busy.value = true
@@ -127,8 +139,20 @@ defineExpose({ openNew })
       <div v-if="auth.isSuper && !divisionId" class="sm:col-span-2"><label class="lbl">Bidang</label>
         <select v-model="f.division_id" class="inp"><option value="">— pilih bidang —</option><option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.name }}</option></select></div>
       <div class="sm:col-span-2"><label class="lbl">Nama kegiatan</label><input v-model="f.event_name" class="inp" /></div>
-      <div><label class="lbl">Waktu Mulai (WITA)</label><input v-model="f.start" type="datetime-local" class="inp" /></div>
-      <div><label class="lbl">Waktu Selesai (Opsional)</label><input v-model="f.end" type="datetime-local" class="inp" /></div>
+      <div class="flex items-center gap-3 sm:col-span-2">
+        <button type="button" role="switch" :aria-checked="f.allDay" class="relative h-6 w-11 shrink-0 rounded-full transition" :class="f.allDay ? 'bg-emerald-500' : 'bg-slate-300'" @click="f.allDay = !f.allDay">
+          <span class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all" :class="f.allDay ? 'left-[1.375rem]' : 'left-0.5'"></span></button>
+        <span class="text-sm"><b>Tanpa jam</b> — kegiatan seharian / beberapa hari (cukup isi tanggal)</span>
+      </div>
+      <template v-if="f.allDay">
+        <div><label class="lbl">Tanggal Mulai</label><input v-model="f.startDate" type="date" class="inp" /></div>
+        <div><label class="lbl">Tanggal Selesai (kosongkan bila 1 hari)</label><input v-model="f.endDate" type="date" class="inp" /></div>
+        <p v-if="allDayPreview" class="rounded-lg bg-blue-50 p-2 text-sm text-blue-800 sm:col-span-2">Akan tampil: <b>{{ allDayPreview }}</b> · Waktu: Seharian</p>
+      </template>
+      <template v-else>
+        <div><label class="lbl">Waktu Mulai (WITA)</label><input v-model="f.start" type="datetime-local" class="inp" /></div>
+        <div><label class="lbl">Waktu Selesai (Opsional)</label><input v-model="f.end" type="datetime-local" class="inp" /></div>
+      </template>
       <div><label class="lbl">Lokasi</label><input v-model="f.location" class="inp" /></div>
       <div><label class="lbl">Keterangan (opsional)</label><input v-model="f.description" class="inp" /></div>
       <div class="space-y-2 sm:col-span-2"><label class="lbl">Status kehadiran agenda ini</label>

@@ -3,7 +3,7 @@ import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
-import { startOfTodayIso, fmtTimeCol, fmtDayRange, dayBadge, fmtClock, fmtDateLong } from '@/lib/time'
+import { startOfTodayIso, fmtTimeCol, fmtDayRange, dayLines, isMultiDay, dayBadge, fmtClock, fmtDateLong } from '@/lib/time'
 import Icon from '@/components/Icon.vue'
 import { useSettings } from '@/stores/settings'
 
@@ -216,12 +216,14 @@ const accent = (r) => ({ now: 'bg-emerald-500 animate-pulse', next: 'bg-[#134074
             </div>
             <div v-if="!schedules.length" class="m-auto text-4xl text-slate-400">Belum ada agenda</div>
             <div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-3 pt-3">
-              <div class="grid grid-cols-[17rem_16rem_minmax(0,1fr)_15rem_19rem] items-center gap-x-3 rounded-lg border border-transparent bg-slate-100 px-5 py-1.5 text-lg font-bold uppercase tracking-wider text-slate-600">
+              <div class="grid grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 rounded-lg border border-transparent bg-slate-100 px-5 py-1.5 text-lg font-bold uppercase tracking-wider text-slate-600">
                 <div>Hari / Tanggal</div><div>Waktu</div><div>Agenda</div><div>Lokasi</div><div>Status</div>
               </div>
-              <article v-for="r in schedules" :key="r.id" class="relative grid shrink-0 grid-cols-[17rem_16rem_minmax(0,1fr)_15rem_19rem] items-center gap-x-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 py-2 shadow-sm" :class="{ 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200': state(r) === 'now', 'opacity-50': state(r) === 'done' }">
+              <article v-for="r in schedules" :key="r.id" class="relative grid shrink-0 grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 py-2 shadow-sm" :class="{ 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200': state(r) === 'now', 'opacity-50': state(r) === 'done' }">
                 <span class="absolute inset-y-0 left-0 w-1.5 rounded-l-xl" :class="accent(r)"></span>
-                <div class="flex flex-wrap items-center gap-x-2 text-xl font-semibold leading-tight"><span class="break-words">{{ fmtDayRange(r.start_time, r.end_time) }}</span><span v-if="dayBadge(r.start_time, r.end_time)" class="rounded-full bg-emerald-100 px-2.5 text-sm font-bold leading-5 text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span></div>
+                <div class="flex flex-wrap items-center gap-x-2 text-xl font-semibold leading-tight">
+                  <span v-for="(ln, i) in dayLines(r.start_time, r.end_time)" :key="i" :class="isMultiDay(r.start_time, r.end_time) && 'w-full'">{{ ln }}</span>
+                  <span v-if="dayBadge(r.start_time, r.end_time)" class="rounded-full bg-emerald-100 px-2.5 text-sm font-bold leading-5 text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span></div>
                 <div class="text-2xl font-semibold leading-tight">{{ fmtTimeCol(r.start_time, r.end_time) }}</div>
                 <div class="min-w-0 break-words text-2xl leading-tight">
                   <div v-if="state(r) === 'now'" class="mb-1 inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-0.5 text-base font-bold uppercase tracking-wide text-white"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-white"></span></span>Sedang Berlangsung</div>

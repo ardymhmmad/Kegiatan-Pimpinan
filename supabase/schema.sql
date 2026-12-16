@@ -200,3 +200,29 @@ CREATE POLICY "brand_assets_update_superadmin" ON storage.objects FOR UPDATE TO 
 CREATE POLICY "brand_assets_delete_superadmin" ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'brand-assets' AND public.is_superadmin());
 
+-- =====================================================================
+-- MIGRASI 004 — Musik latar display
+-- Jalankan di SQL Editor SATU BLOK PER SATU (dipisah garis ====).
+-- Prasyarat: 002_app_settings.sql (tabel app_settings + bucket brand-assets).
+-- =====================================================================
+
+-- ==================== BLOK 1: URL file audio ====================
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS bg_music_url TEXT;
+
+-- ==================== BLOK 2: Musik aktif/nonaktif (global) ====================
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS bg_music_enabled BOOLEAN NOT NULL DEFAULT true;
+
+-- ==================== BLOK 3: Volume default 0–100 ====================
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS bg_music_volume INTEGER NOT NULL DEFAULT 40
+  CHECK (bg_music_volume BETWEEN 0 AND 100);
+
+-- ==================== BLOK 4: Bucket brand-assets menerima audio (maks 15 MB) ====================
+-- Kebijakan RLS storage.objects dari 002 sudah berlaku untuk seluruh bucket brand-assets:
+-- publik boleh SELECT; hanya superadmin boleh INSERT/UPDATE/DELETE. Batas logo 2 MB tetap dicek di form admin.
+UPDATE storage.buckets
+SET file_size_limit = 15728640,
+    allowed_mime_types = ARRAY['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp',
+                               'audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave']
+WHERE id = 'brand-assets';
+
+

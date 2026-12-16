@@ -1,33 +1,47 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/stores/auth'
-import { badge } from '@/lib/badge'
-import { dayRange, fmtTimeCol, fmtDayRange, isMultiDay, toInput, fromInput, todayInput } from '@/lib/time'
+import { theme } from '@/lib/badge'
+import { dayRange, fmtTimeCol, fmtDayRange, toInput, fromInput, todayInput } from '@/lib/time'
 import QuickFill from './QuickFill.vue'
 import StatusCards from './StatusCards.vue'
 import Modal from './Modal.vue'
 import Icon from './Icon.vue'
 
-const props = defineProps({ divisions: Array, scoped: Array, divisionId: String, date: String, refreshKey: Number })
+const props = defineProps({ divisions: Array, scoped: Array, divisionId: String, refreshKey: Number })
 const emit = defineEmits(['changed'])
 const auth = useAuth()
-const rows = ref([]), err = ref(''), busy = ref(false), editId = ref(null), showForm = ref(false)
+const MODES = [{ k: 'today', t: 'Hari Ini' }, { k: 'upcoming', t: 'Mendatang' }, { k: 'all', t: 'Semua' }]
+const mode = ref('today'), date = ref(todayInput()), now = ref(new Date())
+const rows = ref([]), err = ref(''), busy = ref(false), editId = ref(null), showForm = ref(false), delTarget = ref(null)
+let tick = null
 const blank = () => ({ division_id: props.divisionId || '', event_name: '', location: '', start: '', end: '', attendance_status: 'Kabid berhadir', description: '' })
 const f = reactive(blank())
 const divName = (id) => props.divisions?.find((d) => d.id === id)?.name || '-'
-const isToday = computed(() => props.date === todayInput())
-const shortDate = computed(() => new Date(props.date + 'T12:00:00+08:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', year: 'numeric' }))
+const shortDate = computed(() => new Date(date.value + 'T12:00:00+08:00').toLocaleDateString('id-ID', { timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', year: 'numeric' }))
+const title = computed(() => ({ today: 'Tabel Agenda Hari Ini - Real-Time', upcoming: 'Agenda Mendatang', all: 'Semua Agenda', date: `Agenda ${shortDate.value}` })[mode.value])
+const endOf = (r) => (r.end_time ? new Date(r.end_time) : new Date(new Date(r.start_time).getTime() + 3600e3))
+const isLive = (r) => now.value >= new Date(r.start_time) && now.value <= endOf(r)
+const isPast = (r) => now.value > endOf(r)
 
 async function load() {
-  const [a, b] = dayRange(props.date)
-  // kegiatan lintas hari tampil pada setiap tanggal dalam rentangnya
-  let q = supabase.from('schedules').select('*').lt('start_time', b).or(`end_time.gte.${a},and(end_time.is.null,start_time.gte.${a})`).order('start_time')
+  err.value = ''
+  let q = supabase.from('schedules').select('*').order('start_time', { ascending: mode.value !== 'all' })
   if (props.divisionId) q = q.eq('division_id', props.divisionId)
+  if (mode.value === 'today' || mode.value === 'date') {
+    const [a, b] = dayRange(mode.value === 'today' ? todayInput() : date.value)
+    q = q.lt('start_time', b).or(`end_time.gte.${a},and(end_time.is.null,start_time.gte.${a})`) // kegiatan lintas hari ikut tampil
+  } else if (mode.value === 'upcoming') {
+    const a = new Date().toISOString()
+    q = q.or(`end_time.gte.${a},and(end_time.is.null,start_time.gte.${a})`).limit(100)
+  } else q = q.limit(200)
   const { data, error } = await q
   if (error) { err.value = error.message; return }
   rows.value = data
 }
+function setMode(m) { mode.value = m; if (m === 'today') date.value = todayInput(); load() }
+function onDate() { if (date.value) { mode.value = 'date'; load() } }
 function openNew() { editId.value = null; Object.assign(f, blank()); err.value = ''; showForm.value = true }
 function edit(r) {
   editId.value = r.id; err.value = ''
@@ -54,42 +68,60 @@ async function save() {
   if (!data?.length) { err.value = 'Tidak ada data tersimpan (cek hak akses bidang).'; return }
   showForm.value = false; await load()
 }
-async function remove(r) {
-  if (!confirm(`Hapus agenda "${r.event_name}"?`)) return
+async function doDelete() {
+  const r = delTarget.value
+  busy.value = true
   const { data, error } = await supabase.from('schedules').delete().eq('id', r.id).select('id')
-  if (error) { err.value = error.message; return }
-  if (!data?.length) { err.value = 'Agenda tidak terhapus (cek hak akses).'; return }
-  await load()
+  busy.value = false
+  if (error) { err.value = error.message; delTarget.value = null; return }
+  if (!data?.length) { err.value = 'Agenda tidak terhapus (cek hak akses).'; delTarget.value = null; return }
+  delTarget.value = null; await load()
 }
-watch(() => [props.date, props.divisionId, props.refreshKey], load)
-onMounted(load)
+watch(() => [props.divisionId, props.refreshKey], load)
+onMounted(() => { load(); tick = setInterval(() => (now.value = new Date()), 30000) })
+onUnmounted(() => clearInterval(tick))
 defineExpose({ openNew })
 </script>
 <template>
-  <div class="grid gap-5 2xl:grid-cols-5">
-    <section class="card 2xl:col-span-2">
-      <h2 class="mb-4 text-lg font-semibold">Status Kehadiran Pimpinan Saat Ini</h2>
+  <div class="space-y-5">
+    <section class="card">
+      <h2 class="mb-4 text-lg font-bold">Status Kehadiran Pimpinan Saat Ini</h2>
       <StatusCards :divisions="scoped" @changed="emit('changed')" />
     </section>
-    <section class="card 2xl:col-span-3">
-      <h2 class="mb-4 text-lg font-semibold">{{ isToday ? 'Tabel Agenda Hari Ini - Real-Time' : 'Tabel Agenda' }} ({{ shortDate }})</h2>
-      <p v-if="err && !showForm" class="mb-3 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
-      <div class="overflow-x-auto"><table class="w-full min-w-[44rem] text-left text-sm">
-        <thead class="bg-slate-50 font-semibold text-slate-700"><tr><th class="p-3">Waktu</th><th class="p-3">Pimpinan / Bidang</th><th class="p-3">Nama Kegiatan</th><th class="p-3">Lokasi</th><th class="p-3">Status</th><th class="p-3">Aksi</th></tr></thead>
+
+    <section class="card !p-0 overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div><h2 class="text-lg font-bold">{{ title }}</h2><p class="text-sm text-slate-500">{{ rows.length }} agenda</p></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-full bg-slate-100 p-1">
+            <button v-for="m in MODES" :key="m.k" class="rounded-full px-4 py-1.5 text-sm font-medium" :class="mode === m.k ? 'bg-white text-navy shadow' : 'text-slate-500 hover:text-slate-800'" @click="setMode(m.k)">{{ m.t }}</button>
+          </div>
+          <label class="relative flex h-10 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm" :class="mode === 'date' ? 'border-navy bg-white text-navy' : 'border-slate-300 text-slate-600'">
+            <Icon name="calendar" :size="16" />{{ mode === 'date' ? shortDate : 'Pilih tanggal' }}
+            <input v-model="date" type="date" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @change="onDate" @click="$event.target.showPicker?.()" />
+          </label>
+        </div>
+      </div>
+      <p v-if="err && !showForm" class="m-4 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
+      <div class="overflow-x-auto"><table class="w-full min-w-[52rem] text-left text-sm">
+        <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Waktu</th><th class="px-3 py-3">Pimpinan / Bidang</th><th class="px-3 py-3">Nama Kegiatan</th><th class="px-3 py-3">Lokasi</th><th class="px-3 py-3">Status</th><th class="px-5 py-3">Aksi</th></tr></thead>
         <tbody>
-          <tr v-for="r in rows" :key="r.id" class="border-b border-slate-200 align-middle">
-            <td class="p-3"><div class="whitespace-nowrap">{{ fmtTimeCol(r.start_time, r.end_time) }}</div><div v-if="isMultiDay(r.start_time, r.end_time)" class="text-xs text-slate-500">{{ fmtDayRange(r.start_time, r.end_time) }}</div></td>
-            <td class="p-3">{{ divName(r.division_id) }}</td><td class="p-3">{{ r.event_name }}</td><td class="p-3">{{ r.location }}</td>
-            <td class="p-3"><span class="inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span></td>
-            <td class="whitespace-nowrap p-3"><div class="flex gap-2">
-              <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-blue-300 text-blue-600 hover:bg-blue-50" title="Ubah" aria-label="Ubah" @click="edit(r)"><Icon name="edit" :size="16" /></button>
-              <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-red-300 text-red-600 hover:bg-red-50" title="Hapus" aria-label="Hapus" @click="remove(r)"><Icon name="trash" :size="16" /></button></div></td>
+          <tr v-for="r in rows" :key="r.id" class="border-b border-slate-100 align-top transition hover:bg-slate-50" :class="{ 'bg-amber-50/70 shadow-[inset_4px_0_0_0_#f59e0b]': isLive(r), 'opacity-60': isPast(r) }">
+            <td class="px-5 py-4"><div class="whitespace-nowrap font-semibold">{{ fmtTimeCol(r.start_time, r.end_time) }}</div><div class="mt-0.5 text-xs text-slate-500">{{ fmtDayRange(r.start_time, r.end_time) }}</div></td>
+            <td class="px-3 py-4">{{ divName(r.division_id) }}</td>
+            <td class="px-3 py-4"><span v-if="isLive(r)" class="mb-1 inline-flex items-center gap-1.5 rounded-full bg-red-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>Sedang berlangsung</span><div class="font-medium">{{ r.event_name }}</div></td>
+            <td class="px-3 py-4">{{ r.location || '—' }}</td>
+            <td class="px-3 py-4"><span class="inline-block rounded-full px-3 py-1 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span></td>
+            <td class="px-5 py-4"><div class="flex gap-2">
+              <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50" title="Ubah agenda" aria-label="Ubah agenda" @click="edit(r)"><Icon name="edit" :size="16" /></button>
+              <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50" title="Hapus agenda" aria-label="Hapus agenda" @click="delTarget = r"><Icon name="trash" :size="16" /></button></div></td>
           </tr>
-          <tr v-if="!rows.length"><td colspan="6" class="p-8 text-center text-slate-500">Belum ada agenda pada tanggal ini.</td></tr>
+          <tr v-if="!rows.length"><td colspan="6" class="px-5 py-12 text-center text-slate-500">Belum ada agenda pada filter ini.</td></tr>
         </tbody></table></div>
     </section>
   </div>
-  <Modal v-if="showForm" :title="editId ? 'Ubah kegiatan' : 'Tambah kegiatan'" @close="showForm = false">
+
+  <Modal v-if="showForm" :title="editId ? 'Ubah kegiatan' : 'Tambah Kegiatan Baru'" @close="showForm = false">
     <p v-if="err" class="mb-3 rounded bg-red-50 p-2 text-sm text-red-700">{{ err }}</p>
     <div class="grid gap-3 sm:grid-cols-2">
       <div v-if="auth.isSuper && !divisionId" class="sm:col-span-2"><label class="lbl">Bidang</label>
@@ -104,5 +136,11 @@ defineExpose({ openNew })
         <QuickFill @pick="(v) => (f.attendance_status = v)" /></div>
     </div>
     <div class="mt-4 flex justify-end gap-2"><button class="btn" @click="showForm = false">Batal</button><button class="btn-p" :disabled="busy" @click="save">{{ editId ? 'Simpan' : 'Tambah' }}</button></div>
+  </Modal>
+
+  <Modal v-if="delTarget" title="Hapus agenda?" @close="delTarget = null">
+    <div class="flex gap-3"><div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600"><Icon name="alert" :size="20" /></div>
+      <div><p class="font-medium">{{ delTarget.event_name }}</p><p class="mt-1 text-sm text-slate-500">Agenda ini akan dihapus dan hilang dari layar display. Tindakan ini tidak dapat dibatalkan.</p></div></div>
+    <div class="mt-5 flex justify-end gap-2"><button class="btn" @click="delTarget = null">Batal</button><button class="btn-d !bg-red-600 !text-white hover:!bg-red-700" :disabled="busy" @click="doDelete">Ya, hapus</button></div>
   </Modal>
 </template>

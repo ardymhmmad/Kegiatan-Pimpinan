@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 const emit = defineEmits(['pick'])
 const staf = ref('')
-const presets = ['Kabid berhadir', 'Sekretaris berhadir', 'Kepala Badan berhadir']
+const presets = ['Kabid berhadir', 'Sekretaris berhadir', 'Kepala Badan berhadir', 'Kasubbag berhadir', 'Dinas Luar']
 const stafText = () => `Staf a.n. ${staf.value.trim() || '[Nama Staf]'} berhadir`
 </script>
 <template>

@@ -3,10 +3,11 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { badge } from '@/lib/badge'
-import { dayRange, todayInput, fmtTime, fmtClock, fmtDateLong } from '@/lib/time'
+import { startOfTodayIso, fmtRange, fmtDayShort, isTodayWita, fmtClock, fmtDateLong } from '@/lib/time'
 import Icon from '@/components/Icon.vue'
 import { useSettings } from '@/stores/settings'
 
+const MAX_AGENDA = 7
 const settings = useSettings()
 const slug = useRoute().params.slug
 const division = ref(null), schedules = ref([]), error = ref(''), now = ref(new Date()), live = ref(false), narrow = ref(innerWidth < 900)
@@ -19,10 +20,10 @@ async function fetchDivision() {
   division.value = data
   if (!data) throw new Error(`Bidang "${slug}" tidak ditemukan`)
 }
+// 7 agenda terdekat mulai awal hari ini (WITA) ke depan — lintas hari
 async function fetchSchedules() {
-  const [a, b] = dayRange(todayInput())
   const { data, error: e } = await supabase.from('schedules').select('*').eq('division_id', division.value.id)
-    .gte('start_time', a).lt('start_time', b).order('start_time')
+    .gte('start_time', startOfTodayIso()).order('start_time', { ascending: true }).limit(MAX_AGENDA)
   if (e) throw e
   schedules.value = data
 }
@@ -66,16 +67,12 @@ onUnmounted(() => {
   clearInterval(tick); clearInterval(poll); if (channel) supabase.removeChannel(channel)
 })
 
-const state = (r) => { const t = now.value.getTime(); return t > new Date(r.end_time) ? 'done' : t >= new Date(r.start_time) ? 'now' : 'next' }
-const upcoming = computed(() => schedules.value.filter((r) => state(r) !== 'done'))
-const list = computed(() => (upcoming.value.length ? upcoming.value : schedules.value))
-const shown = computed(() => (narrow.value ? list.value : list.value.slice(0, 5)))
-const info = computed(() => {
-  const n = upcoming.value[0]
-  const a = n ? `${state(n) === 'now' ? 'Sedang berlangsung' : 'Agenda berikutnya'}: ${fmtTime(n.start_time)} ${n.event_name}` : 'Tidak ada agenda berikutnya hari ini'
-  return `${a} • Hubungi Subbagian Umum & Kepegawaian BPKAD Kalsel untuk koordinasi lintas bidang`
-})
+// Bila end_time kosong, agenda dianggap berlangsung 1 jam sejak waktu mulai
+const endOf = (r) => (r.end_time ? new Date(r.end_time) : new Date(new Date(r.start_time).getTime() + 3600e3))
+const state = (r) => { const t = now.value.getTime(); return t > endOf(r) ? 'done' : t >= new Date(r.start_time) ? 'now' : 'next' }
 const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 0.22))
+// Baris 1 kop selalu satu baris: font mengecil otomatis bila teksnya panjang
+const line1Size = computed(() => Math.min(1.25, Math.max(0.7, (1.25 * 40) / settings.s.institution_line_1.length)) + 'rem')
 </script>
 <template>
   <!-- Layar sempit / HP -->
@@ -96,15 +93,16 @@ const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 
           <div v-if="division.status_note" class="mt-2 text-center text-sm text-slate-500">Catatan: {{ division.status_note }}</div>
         </div>
         <div class="rounded-xl bg-white p-4 shadow-sm">
-          <div class="mb-1 text-sm font-extrabold uppercase">Agenda hari ini</div>
+          <div class="mb-1 text-sm font-extrabold uppercase">Daftar Agenda Kegiatan</div>
           <ul class="divide-y divide-slate-200">
-            <li v-for="r in shown" :key="r.id" class="py-3" :class="state(r) === 'done' && 'opacity-40'">
-              <div class="text-sm font-semibold tabular-nums" :class="state(r) === 'now' && 'text-emerald-600'">{{ fmtTime(r.start_time) }} - {{ fmtTime(r.end_time) }}<span v-if="state(r) === 'now'"> · berlangsung</span></div>
+            <li v-for="r in schedules" :key="r.id" class="py-3" :class="state(r) === 'done' && 'opacity-40'">
+              <div class="flex items-center gap-2 text-xs text-slate-500">{{ fmtDayShort(r.start_time) }}<span v-if="isTodayWita(r.start_time)" class="rounded bg-emerald-100 px-1.5 text-[10px] font-bold text-emerald-700">Hari Ini</span></div>
+              <div class="text-sm font-semibold tabular-nums" :class="state(r) === 'now' && 'text-emerald-600'">{{ fmtRange(r.start_time, r.end_time, ' WITA') }}<span v-if="state(r) === 'now'"> · berlangsung</span></div>
               <div class="text-base font-medium leading-snug">{{ r.event_name }}</div>
               <div v-if="r.location" class="text-sm text-slate-500">{{ r.location }}</div>
               <span class="mt-1 inline-block rounded-md px-2 py-0.5 text-xs font-semibold text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span>
             </li>
-            <li v-if="!shown.length" class="py-6 text-center text-slate-400">Tidak ada agenda hari ini</li>
+            <li v-if="!schedules.length" class="py-6 text-center text-slate-400">Belum ada agenda</li>
           </ul>
         </div>
         <p class="px-1 text-xs text-slate-500">{{ settings.s.footer_running_text }}</p>
@@ -122,36 +120,39 @@ const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 
           <Icon :name="isFs ? 'min' : 'max'" :size="20" />{{ isFs ? 'Keluar Layar Penuh' : 'Layar Penuh' }}</button>
       </div>
       <div class="flex min-h-0 flex-1 flex-col gap-6 px-6 py-6">
-        <header class="grid shrink-0 grid-cols-3 items-center rounded-2xl bg-white px-10 shadow" style="height: 9.5rem">
-          <div class="flex items-center gap-5"><img :src="settings.logo" class="h-28 w-24 object-contain" alt="Logo" @error="settings.logoError()" />
-            <div class="text-2xl leading-snug"><div class="text-slate-700">{{ settings.s.institution_line_1 }}</div><div class="font-extrabold">{{ settings.s.institution_line_2 }}</div></div></div>
-          <div class="text-center"><div class="text-5xl font-extrabold">{{ settings.s.display_title }}</div><div class="mt-1 text-3xl uppercase text-slate-500">{{ division?.name }}</div></div>
-          <div class="text-right"><div class="text-6xl font-extrabold tabular-nums">{{ fmtClock(now) }}</div><div class="text-2xl text-slate-600">{{ fmtDateLong(now) }}</div></div>
+        <header class="grid shrink-0 grid-cols-[40rem_1fr_21rem] items-center gap-4 rounded-2xl bg-white px-10 shadow" style="height: 8.5rem">
+          <div class="flex items-center gap-5"><img :src="settings.logo" class="h-24 w-[5.5rem] shrink-0 object-contain" alt="Logo" @error="settings.logoError()" />
+            <div class="min-w-0 leading-tight">
+              <div class="whitespace-nowrap font-medium text-slate-700" :style="{ fontSize: line1Size }">{{ settings.s.institution_line_1 }}</div>
+              <div class="mt-1 text-2xl font-extrabold leading-tight">{{ settings.s.institution_line_2 }}</div></div></div>
+          <div class="text-center"><div class="text-4xl font-extrabold leading-tight">{{ settings.s.display_title }}</div><div class="mt-1 text-3xl uppercase text-slate-500">{{ division?.name }}</div></div>
+          <div class="text-right"><div class="text-6xl font-extrabold tabular-nums">{{ fmtClock(now) }}</div><div class="whitespace-nowrap text-2xl text-slate-600">{{ fmtDateLong(now) }}</div></div>
         </header>
         <div v-if="error" class="m-auto text-5xl font-semibold text-red-600">{{ error }}</div>
         <template v-else-if="division">
-          <section class="flex shrink-0 items-center justify-between gap-10 rounded-2xl bg-white px-10 shadow" style="height: 13rem">
+          <section class="flex shrink-0 items-center justify-between gap-10 rounded-2xl bg-white px-10 shadow" style="height: 10rem">
             <div><div class="text-3xl uppercase text-slate-500">{{ division.leader_position }}</div><div class="mt-1 text-6xl font-extrabold leading-tight">{{ division.leader_name }}</div></div>
             <div class="w-[46%]">
-              <div class="rounded-xl py-5 text-center text-7xl font-extrabold text-white shadow" :class="badge(division.status_description)">✓ {{ division.status_description }}</div>
-              <div v-if="division.status_note" class="mt-2 text-center text-2xl text-slate-500">Catatan: {{ division.status_note }}</div>
+              <div class="rounded-xl py-3 text-center text-7xl font-extrabold leading-tight text-white shadow" :class="badge(division.status_description)">✓ {{ division.status_description }}</div>
+              <div v-if="division.status_note" class="mt-1 text-center text-2xl text-slate-500">Catatan: {{ division.status_note }}</div>
             </div>
           </section>
           <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow">
-            <div class="border-b border-slate-200 px-8 py-4 text-3xl font-extrabold uppercase">Agenda Hari Ini - {{ fmtDateLong(now) }}</div>
-            <div v-if="!shown.length" class="m-auto text-4xl text-slate-400">Tidak ada agenda hari ini</div>
-            <table v-else class="mx-6 mt-3 w-[calc(100%-3rem)] text-left">
-              <thead class="bg-slate-50 text-2xl font-semibold"><tr><th class="w-80 px-4 py-2">Time</th><th class="px-4 py-2">Agenda</th><th class="w-[27rem] px-4 py-2">Lokasi</th><th class="w-[30rem] px-4 py-2">Status</th></tr></thead>
+            <div class="border-b border-slate-200 px-8 py-2.5 text-3xl font-extrabold uppercase">Daftar Agenda Kegiatan</div>
+            <div v-if="!schedules.length" class="m-auto text-4xl text-slate-400">Belum ada agenda</div>
+            <table v-else class="mx-6 mt-3 w-[calc(100%-3rem)] table-fixed text-left">
+              <colgroup><col style="width: 18rem" /><col style="width: 19rem" /><col /><col style="width: 19rem" /><col style="width: 23rem" /></colgroup>
+              <thead class="bg-slate-50 text-xl font-semibold"><tr><th class="px-3 py-1.5">Hari / Tanggal</th><th class="px-3 py-1.5">Waktu</th><th class="px-3 py-1.5">Agenda</th><th class="px-3 py-1.5">Lokasi</th><th class="px-3 py-1.5">Status</th></tr></thead>
               <tbody>
-                <tr v-for="r in shown" :key="r.id" class="border-b border-slate-200 text-3xl" :class="{ 'bg-yellow-50': state(r) === 'now', 'opacity-40': state(r) === 'done' }">
-                  <td class="px-4 py-2.5 tabular-nums">{{ fmtTime(r.start_time) }} - {{ fmtTime(r.end_time) }}</td>
-                  <td class="px-4 py-2.5 leading-tight">{{ r.event_name }}</td>
-                  <td class="px-4 py-2.5 leading-tight">{{ r.location }}</td>
-                  <td class="px-4 py-2.5"><span class="inline-block rounded-lg px-4 py-1 text-2xl font-semibold text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span></td>
+                <tr v-for="r in schedules" :key="r.id" class="border-b border-slate-200 align-middle text-2xl" :class="{ 'bg-yellow-50': state(r) === 'now', 'opacity-40': state(r) === 'done' }">
+                  <td class="px-3 py-1.5 leading-tight"><div>{{ fmtDayShort(r.start_time) }}</div><span v-if="isTodayWita(r.start_time)" class="inline-block rounded bg-emerald-100 px-2 text-sm font-bold leading-5 text-emerald-700">Hari Ini</span></td>
+                  <td class="px-3 py-1.5 tabular-nums">{{ fmtRange(r.start_time, r.end_time, ' WITA') }}</td>
+                  <td class="break-words px-3 py-1.5 leading-tight">{{ r.event_name }}</td>
+                  <td class="break-words px-3 py-1.5 leading-tight">{{ r.location }}</td>
+                  <td class="px-3 py-1.5"><span class="inline-block break-words rounded-lg px-3 py-0.5 text-xl font-semibold leading-snug text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span></td>
                 </tr>
               </tbody>
             </table>
-            <div v-if="list.length > shown.length" class="mt-auto px-8 py-2 text-xl text-slate-500">+ {{ list.length - shown.length }} agenda lainnya</div>
           </section>
         </template>
       </div>

@@ -3,7 +3,7 @@ import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/stores/auth'
 import { badge } from '@/lib/badge'
-import { dayRange, fmtTime, toInput, fromInput, todayInput } from '@/lib/time'
+import { dayRange, fmtRange, toInput, fromInput, todayInput } from '@/lib/time'
 import QuickFill from './QuickFill.vue'
 import StatusCards from './StatusCards.vue'
 import Modal from './Modal.vue'
@@ -30,17 +30,17 @@ async function load() {
 function openNew() { editId.value = null; Object.assign(f, blank()); err.value = ''; showForm.value = true }
 function edit(r) {
   editId.value = r.id; err.value = ''
-  Object.assign(f, { division_id: r.division_id, event_name: r.event_name, location: r.location, start: toInput(r.start_time), end: toInput(r.end_time), attendance_status: r.attendance_status, description: r.description || '' })
+  Object.assign(f, { division_id: r.division_id, event_name: r.event_name, location: r.location, start: toInput(r.start_time), end: r.end_time ? toInput(r.end_time) : '', attendance_status: r.attendance_status, description: r.description || '' })
   showForm.value = true
 }
 async function save() {
   err.value = ''
   const division_id = auth.isSuper ? (props.divisionId || f.division_id) : auth.profile?.division_id
   if (!division_id) { err.value = 'Pilih bidang terlebih dahulu.'; return }
-  if (!f.event_name.trim() || !f.start || !f.end) { err.value = 'Nama kegiatan, waktu mulai, dan waktu selesai wajib diisi.'; return }
-  if (f.end < f.start) { err.value = 'Waktu selesai tidak boleh sebelum waktu mulai.'; return }
+  if (!f.event_name.trim() || !f.start) { err.value = 'Nama kegiatan dan waktu mulai wajib diisi.'; return }
+  if (f.end && f.end < f.start) { err.value = 'Waktu selesai tidak boleh sebelum waktu mulai.'; return }
   const payload = {
-    division_id, event_name: f.event_name.trim(), location: f.location.trim(), start_time: fromInput(f.start), end_time: fromInput(f.end),
+    division_id, event_name: f.event_name.trim(), location: f.location.trim(), start_time: fromInput(f.start), end_time: f.end ? fromInput(f.end) : null,
     attendance_status: f.attendance_status.trim() || 'Kabid berhadir', description: f.description.trim() || null,
   }
   busy.value = true
@@ -60,7 +60,6 @@ async function remove(r) {
   if (!data?.length) { err.value = 'Agenda tidak terhapus (cek hak akses).'; return }
   await load()
 }
-watch(() => f.start, (v) => { if (v && !f.end) f.end = v })
 watch(() => [props.date, props.divisionId, props.refreshKey], load)
 onMounted(load)
 defineExpose({ openNew })
@@ -78,7 +77,7 @@ defineExpose({ openNew })
         <thead class="bg-slate-50 font-semibold text-slate-700"><tr><th class="p-3">Waktu</th><th class="p-3">Pimpinan / Bidang</th><th class="p-3">Nama Kegiatan</th><th class="p-3">Lokasi</th><th class="p-3">Status</th><th class="p-3">Aksi</th></tr></thead>
         <tbody>
           <tr v-for="r in rows" :key="r.id" class="border-b border-slate-200 align-middle">
-            <td class="whitespace-nowrap p-3">{{ fmtTime(r.start_time) }} -<br />{{ fmtTime(r.end_time) }}</td>
+            <td class="whitespace-nowrap p-3">{{ fmtRange(r.start_time, r.end_time, ' WITA') }}</td>
             <td class="p-3">{{ divName(r.division_id) }}</td><td class="p-3">{{ r.event_name }}</td><td class="p-3">{{ r.location }}</td>
             <td class="p-3"><span class="inline-block rounded-full px-3 py-1 text-xs font-semibold text-white" :class="badge(r.attendance_status)">{{ r.attendance_status }}</span></td>
             <td class="whitespace-nowrap p-3"><div class="flex gap-2">
@@ -95,8 +94,8 @@ defineExpose({ openNew })
       <div v-if="auth.isSuper && !divisionId" class="sm:col-span-2"><label class="lbl">Bidang</label>
         <select v-model="f.division_id" class="inp"><option value="">— pilih bidang —</option><option v-for="d in divisions" :key="d.id" :value="d.id">{{ d.name }}</option></select></div>
       <div class="sm:col-span-2"><label class="lbl">Nama kegiatan</label><input v-model="f.event_name" class="inp" /></div>
-      <div><label class="lbl">Mulai (WITA)</label><input v-model="f.start" type="datetime-local" class="inp" /></div>
-      <div><label class="lbl">Selesai (WITA)</label><input v-model="f.end" type="datetime-local" class="inp" /></div>
+      <div><label class="lbl">Waktu Mulai (WITA)</label><input v-model="f.start" type="datetime-local" class="inp" /></div>
+      <div><label class="lbl">Waktu Selesai (Opsional)</label><input v-model="f.end" type="datetime-local" class="inp" /></div>
       <div><label class="lbl">Lokasi</label><input v-model="f.location" class="inp" /></div>
       <div><label class="lbl">Keterangan (opsional)</label><input v-model="f.description" class="inp" /></div>
       <div class="space-y-2 sm:col-span-2"><label class="lbl">Status kehadiran agenda ini</label>

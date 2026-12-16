@@ -141,3 +141,62 @@ INSERT INTO public.divisions (name, slug, leader_name, leader_position) VALUES
 -- 2) Ganti email di bawah lalu jalankan.
 UPDATE public.profiles SET role = 'superadmin'
 WHERE id = (SELECT id FROM auth.users WHERE email = 'admin@contoh.go.id');
+
+-- =====================================================================
+-- MIGRASI 002 — Pengaturan Sistem (teks header/footer + logo dinamis)
+-- Jalankan di SQL Editor SATU BLOK PER SATU (dipisah garis ====).
+-- Prasyarat: schema.sql (fungsi public.is_superadmin() & public.set_updated_at()).
+-- =====================================================================
+
+-- ==================== BLOK 1: Tabel app_settings (1 baris tetap id = 1) ====================
+CREATE TABLE public.app_settings (
+  id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  top_banner_text TEXT NOT NULL DEFAULT 'SISTEM JADWAL KEGIATAN PIMPINAN - BPKAD PROVINSI KALIMANTAN SELATAN',
+  institution_line_1 TEXT NOT NULL DEFAULT 'PEMERINTAH PROVINSI KALIMANTAN SELATAN',
+  institution_line_2 TEXT NOT NULL DEFAULT 'BADAN PENGELOLA KEUANGAN DAN ASET DAERAH (BPKAD)',
+  display_title TEXT NOT NULL DEFAULT 'JADWAL KEGIATAN PIMPINAN',
+  footer_running_text TEXT NOT NULL DEFAULT 'INFORMASI: Perubahan jadwal pimpinan dikelola langsung oleh Staf Administrasi Bidang • Hubungi Subbagian Umum & Kepegawaian BPKAD Kalsel untuk koordinasi lintas bidang',
+  logo_url TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.app_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+
+-- ==================== BLOK 2: Trigger updated_at ====================
+CREATE OR REPLACE FUNCTION public.set_updated_at() RETURNS TRIGGER
+LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at = now(); RETURN NEW; END $$;
+
+CREATE TRIGGER trg_app_settings_updated BEFORE UPDATE ON public.app_settings
+FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ==================== BLOK 3: Realtime ====================
+ALTER PUBLICATION supabase_realtime ADD TABLE public.app_settings;
+ALTER TABLE public.app_settings REPLICA IDENTITY FULL;
+
+-- ==================== BLOK 4: RLS tabel app_settings ====================
+ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "app_settings_select_publik" ON public.app_settings FOR SELECT USING (true);
+CREATE POLICY "app_settings_insert_superadmin" ON public.app_settings FOR INSERT TO authenticated
+  WITH CHECK (public.is_superadmin());
+CREATE POLICY "app_settings_update_superadmin" ON public.app_settings FOR UPDATE TO authenticated
+  USING (public.is_superadmin()) WITH CHECK (public.is_superadmin());
+
+-- ==================== BLOK 5: Bucket Storage publik brand-assets ====================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('brand-assets', 'brand-assets', true, 2097152,
+        ARRAY['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp'])
+ON CONFLICT (id) DO UPDATE SET public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit, allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- ==================== BLOK 6: RLS Storage (storage.objects) ====================
+CREATE POLICY "brand_assets_select_publik" ON storage.objects FOR SELECT TO anon, authenticated
+  USING (bucket_id = 'brand-assets');
+CREATE POLICY "brand_assets_insert_superadmin" ON storage.objects FOR INSERT TO authenticated
+  WITH CHECK (bucket_id = 'brand-assets' AND public.is_superadmin());
+CREATE POLICY "brand_assets_update_superadmin" ON storage.objects FOR UPDATE TO authenticated
+  USING (bucket_id = 'brand-assets' AND public.is_superadmin())
+  WITH CHECK (bucket_id = 'brand-assets' AND public.is_superadmin());
+CREATE POLICY "brand_assets_delete_superadmin" ON storage.objects FOR DELETE TO authenticated
+  USING (bucket_id = 'brand-assets' AND public.is_superadmin());
+

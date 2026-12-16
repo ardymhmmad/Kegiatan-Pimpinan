@@ -116,8 +116,10 @@ const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 
 const line1Size = computed(() => Math.min(1.25, Math.max(0.7, (1.25 * 40) / settings.s.institution_line_1.length)) + 'rem')
 // Nama & status panjang mengecil otomatis agar tidak terpotong / keluar kartu
 const fit_ = (text, base, chars, min) => Math.max(min, Math.min(base, (base * chars) / Math.max(1, (text || '').length))) + 'rem'
-const nameSize = computed(() => fit_(division.value?.leader_name, 3.75, 24, 2.1))
-const statusSize = computed(() => fit_(division.value?.status_description, 4.25, 17, 2.1))
+const nameSize = computed(() => fit_(division.value?.leader_name, 3.75, 28, 2.1))
+const statusSize = computed(() => fit_(division.value?.status_description, 2.25, 20, 1.6))
+// Aksen tepi kiri kartu agenda: hijau berdenyut = berlangsung, biru tua = mendatang, abu redup = selesai
+const accent = (r) => ({ now: 'bg-emerald-500 animate-pulse', next: 'bg-[#134074]', done: 'bg-slate-300' })[state(r)]
 </script>
 <template>
   <!-- Layar sempit / HP -->
@@ -195,11 +197,14 @@ const statusSize = computed(() => fit_(division.value?.status_description, 4.25,
               <span class="mb-2 inline-flex w-fit rounded-full bg-gradient-to-r from-[#0B2545] to-[#134074] px-5 py-0.5 text-xl font-semibold uppercase tracking-widest text-white">{{ division.leader_position }}</span>
               <div class="font-extrabold leading-tight text-slate-900" :style="{ fontSize: nameSize }">{{ division.leader_name }}</div>
             </div>
-            <div class="flex w-[50%] shrink-0 items-center gap-5 bg-gradient-to-br px-8 text-white" :class="th.grad">
-              <div class="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-white/20 ring-4 ring-white/30"><Icon :name="th.icon" :size="52" /></div>
-              <div class="min-w-0 flex-1">
-                <div class="font-extrabold leading-tight" :style="{ fontSize: statusSize }">{{ division.status_description }}</div>
-                <div v-if="division.status_note" class="mt-2 inline-block max-w-full rounded-lg bg-white/20 px-4 py-1 text-xl font-medium leading-snug">Catatan: {{ division.status_note }}</div>
+            <div class="flex w-[37%] shrink-0 items-center p-4">
+              <div class="flex h-full w-full items-center gap-4 rounded-2xl border-2 px-5" :class="th.card">
+                <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full ring-4" :class="th.iconCls"><Icon :name="th.icon" :size="34" /></div>
+                <div class="min-w-0 flex-1">
+                  <div class="text-base font-semibold uppercase tracking-[0.2em] text-slate-500">Status Kehadiran Saat Ini</div>
+                  <div class="mt-0.5 font-bold leading-tight" :class="th.textCls" :style="{ fontSize: statusSize }">{{ division.status_description }}</div>
+                  <div v-if="division.status_note" class="mt-1.5 inline-block max-w-full rounded-lg px-3 py-0.5 text-lg font-medium leading-snug" :class="th.noteCls">Catatan: {{ division.status_note }}</div>
+                </div>
               </div>
             </div>
           </section>
@@ -210,21 +215,21 @@ const statusSize = computed(() => fit_(division.value?.status_description, 4.25,
               <div class="text-xl text-slate-500">{{ schedules.length }} agenda</div>
             </div>
             <div v-if="!schedules.length" class="m-auto text-4xl text-slate-400">Belum ada agenda</div>
-            <table v-else class="mx-6 mt-3 w-[calc(100%-3rem)] table-fixed text-left">
-              <colgroup><col style="width: 18rem" /><col style="width: 19rem" /><col /><col style="width: 19rem" /><col style="width: 23rem" /></colgroup>
-              <thead class="bg-slate-100 text-lg font-bold uppercase tracking-wider text-slate-600"><tr><th class="rounded-l-lg px-3 py-1.5">Hari / Tanggal</th><th class="px-3 py-1.5">Waktu</th><th class="px-3 py-1.5">Agenda</th><th class="px-3 py-1.5">Lokasi</th><th class="rounded-r-lg px-3 py-1.5">Status</th></tr></thead>
-              <tbody>
-                <tr v-for="r in schedules" :key="r.id" class="border-b border-slate-200 align-middle text-2xl" :class="{ 'bg-amber-50 shadow-[inset_8px_0_0_0_#f59e0b]': state(r) === 'now', 'opacity-40': state(r) === 'done' }">
-                  <td class="px-3 py-2 leading-tight"><div class="break-words">{{ fmtDayRange(r.start_time, r.end_time) }}</div><span v-if="dayBadge(r.start_time, r.end_time)" class="inline-block rounded-full bg-emerald-100 px-3 text-sm font-bold leading-5 text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span></td>
-                  <td class="px-3 py-2 font-semibold leading-tight">{{ fmtTimeCol(r.start_time, r.end_time) }}</td>
-                  <td class="break-words px-3 py-2 leading-tight">
-                    <div v-if="state(r) === 'now'" class="mb-1 inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-0.5 text-base font-bold uppercase tracking-wide text-white"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-white"></span></span>Sedang Berlangsung</div>
-                    <div class="font-medium">{{ r.event_name }}</div></td>
-                  <td class="break-words px-3 py-2 leading-tight">{{ r.location }}</td>
-                  <td class="px-3 py-2"><span class="inline-block break-words rounded-full px-5 py-1 text-xl font-bold leading-snug shadow-sm" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span></td>
-                </tr>
-              </tbody>
-            </table>
+            <div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-3 pt-3">
+              <div class="grid grid-cols-[17rem_16rem_minmax(0,1fr)_15rem_19rem] items-center gap-x-3 rounded-lg border border-transparent bg-slate-100 px-5 py-1.5 text-lg font-bold uppercase tracking-wider text-slate-600">
+                <div>Hari / Tanggal</div><div>Waktu</div><div>Agenda</div><div>Lokasi</div><div>Status</div>
+              </div>
+              <article v-for="r in schedules" :key="r.id" class="relative grid shrink-0 grid-cols-[17rem_16rem_minmax(0,1fr)_15rem_19rem] items-center gap-x-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 py-2 shadow-sm" :class="{ 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200': state(r) === 'now', 'opacity-50': state(r) === 'done' }">
+                <span class="absolute inset-y-0 left-0 w-1.5 rounded-l-xl" :class="accent(r)"></span>
+                <div class="flex flex-wrap items-center gap-x-2 text-xl font-semibold leading-tight"><span class="break-words">{{ fmtDayRange(r.start_time, r.end_time) }}</span><span v-if="dayBadge(r.start_time, r.end_time)" class="rounded-full bg-emerald-100 px-2.5 text-sm font-bold leading-5 text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span></div>
+                <div class="text-2xl font-semibold leading-tight">{{ fmtTimeCol(r.start_time, r.end_time) }}</div>
+                <div class="min-w-0 break-words text-2xl leading-tight">
+                  <div v-if="state(r) === 'now'" class="mb-1 inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-0.5 text-base font-bold uppercase tracking-wide text-white"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-white"></span></span>Sedang Berlangsung</div>
+                  <div class="font-medium">{{ r.event_name }}</div></div>
+                <div class="break-words text-xl leading-tight text-slate-600">{{ r.location || '—' }}</div>
+                <div><span class="inline-block break-words rounded-full px-5 py-1 text-xl font-bold leading-snug" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span></div>
+              </article>
+            </div>
           </section>
         </template>
       </div>

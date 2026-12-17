@@ -225,4 +225,27 @@ SET file_size_limit = 15728640,
                                'audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave']
 WHERE id = 'brand-assets';
 
+-- =====================================================================
+-- MIGRASI 005 — Kegiatan broadcast / lintas bidang (dibuat Superadmin)
+-- Jalankan di SQL Editor SATU BLOK PER SATU (dipisah garis ====).
+-- =====================================================================
+
+-- ==================== BLOK 1: group_id (penanda satu kegiatan broadcast) ====================
+ALTER TABLE public.schedules ADD COLUMN IF NOT EXISTS group_id UUID;
+
+-- ==================== BLOK 2: is_global (penanda kegiatan lintas bidang) ====================
+ALTER TABLE public.schedules ADD COLUMN IF NOT EXISTS is_global BOOLEAN NOT NULL DEFAULT false;
+
+-- ==================== BLOK 3: Index group_id ====================
+CREATE INDEX IF NOT EXISTS schedules_group_idx ON public.schedules (group_id) WHERE group_id IS NOT NULL;
+
+-- ==================== BLOK 4: Staff Bidang tidak boleh mengubah/menghapus kegiatan broadcast ====================
+-- Staff tetap bisa MEMBACA semua jadwal (policy SELECT publik), tetapi hanya mengelola baris
+-- milik bidangnya yang BUKAN broadcast. Superadmin tetap penuh lewat policy "schedules_superadmin_all".
+DROP POLICY IF EXISTS "schedules_staff_bidang_sendiri" ON public.schedules;
+
+CREATE POLICY "schedules_staff_bidang_sendiri" ON public.schedules FOR ALL TO authenticated
+  USING (division_id = public.get_auth_division_id() AND is_global = false)
+  WITH CHECK (division_id = public.get_auth_division_id() AND is_global = false AND group_id IS NULL);
+
 

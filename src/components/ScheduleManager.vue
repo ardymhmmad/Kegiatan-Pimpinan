@@ -4,7 +4,6 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/stores/auth'
 import { theme } from '@/lib/badge'
 import { dayRange, fmtTimeCol, fmtDayRange, toInput, fromInput, todayInput, isAllDay, isMultiDay, toDateInput, allDayStart, allDayEnd } from '@/lib/time'
-import QuickFill from './QuickFill.vue'
 import StatusCards from './StatusCards.vue'
 import Modal from './Modal.vue'
 import Icon from './Icon.vue'
@@ -17,7 +16,7 @@ const MODES = [{ k: 'today', t: 'Hari Ini' }, { k: 'upcoming', t: 'Mendatang' },
 const mode = ref('today'), date = ref(todayInput()), now = ref(new Date())
 const rowsRaw = ref([]), err = ref(''), busy = ref(false), editId = ref(null), editRow = ref(null), showForm = ref(false), delTarget = ref(null)
 let tick = null
-const blank = () => ({ division_id: props.divisionId || '', isGlobal: false, event_name: '', location: '', allDay: false, startDate: '', endDate: '', start: '', end: '', attendance_status: 'Kabid berhadir', description: '' })
+const blank = () => ({ division_id: props.divisionId || '', isGlobal: false, event_name: '', location: '', allDay: false, startDate: '', endDate: '', start: '', end: '', attendance_status: '', description: '' })
 const f = reactive(blank())
 
 // Tanpa bidang terpilih: kegiatan broadcast cukup tampil satu baris (bukan satu per bidang)
@@ -100,7 +99,7 @@ async function save() {
   }
   const base = {
     event_name: f.event_name.trim(), location: f.location.trim(), start_time, end_time,
-    attendance_status: f.attendance_status.trim() || 'Kabid berhadir', description: f.description.trim() || null,
+    attendance_status: f.attendance_status.trim(), description: f.description.trim() || null,
   }
   busy.value = true
   try {
@@ -165,7 +164,7 @@ defineExpose({ openNew })
               </div>
               <div class="font-medium">{{ r.event_name }}</div></td>
             <td class="px-3 py-4">{{ r.location || '—' }}</td>
-            <td class="px-3 py-4"><span class="inline-block rounded-full px-3 py-1 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span></td>
+            <td class="px-3 py-4"><span v-if="r.attendance_status" class="inline-block rounded-full px-3 py-1 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span><span v-else class="text-slate-400">—</span></td>
             <td class="px-5 py-4"><div class="flex gap-2">
               <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-blue-200 text-blue-600 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canManage(r)" :title="canManage(r) ? 'Ubah agenda' : 'Kegiatan lintas bidang hanya dapat diubah Superadmin'" aria-label="Ubah agenda" @click="edit(r)"><Icon name="edit" :size="16" /></button>
               <button class="flex h-9 w-9 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40" :disabled="!canManage(r)" :title="canManage(r) ? 'Hapus agenda' : 'Kegiatan lintas bidang hanya dapat dihapus Superadmin'" aria-label="Hapus agenda" @click="delTarget = r"><Icon name="trash" :size="16" /></button></div></td>
@@ -188,12 +187,12 @@ defineExpose({ openNew })
       <div class="flex items-center gap-3 sm:col-span-2">
         <button type="button" role="switch" :aria-checked="f.allDay" class="relative h-6 w-11 shrink-0 rounded-full transition" :class="f.allDay ? 'bg-emerald-500' : 'bg-slate-300'" @click="f.allDay = !f.allDay">
           <span class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all" :class="f.allDay ? 'left-[1.375rem]' : 'left-0.5'"></span></button>
-        <span class="text-sm"><b>Tanpa jam</b> — kegiatan seharian / beberapa hari (cukup isi tanggal)</span>
+        <span class="text-sm"><b>Jam Tentatif</b> — waktu menyusul / cukup isi tanggal</span>
       </div>
       <template v-if="f.allDay">
         <div><label class="lbl">Tanggal Mulai</label><input v-model="f.startDate" type="date" class="inp" /></div>
         <div><label class="lbl">Tanggal Selesai (kosongkan bila 1 hari)</label><input v-model="f.endDate" type="date" class="inp" /></div>
-        <p v-if="allDayPreview" class="rounded-lg bg-blue-50 p-2 text-sm text-blue-800 sm:col-span-2">Akan tampil: <b>{{ allDayPreview }}</b> · Waktu: Seharian</p>
+        <p v-if="allDayPreview" class="rounded-lg bg-blue-50 p-2 text-sm text-blue-800 sm:col-span-2">Akan tampil: <b>{{ allDayPreview }}</b> · Waktu: Tentatif</p>
       </template>
       <template v-else>
         <div><label class="lbl">Waktu Mulai (WITA)</label><input v-model="f.start" type="datetime-local" class="inp" /></div>
@@ -201,9 +200,8 @@ defineExpose({ openNew })
       </template>
       <div><label class="lbl">Lokasi</label><input v-model="f.location" class="inp" /></div>
       <div><label class="lbl">Keterangan (opsional)</label><input v-model="f.description" class="inp" /></div>
-      <div class="space-y-2 sm:col-span-2"><label class="lbl">Status kehadiran agenda ini</label>
-        <input v-model="f.attendance_status" class="inp" placeholder="mis. Staf a.n. Budi berhadir" />
-        <QuickFill @pick="(v) => (f.attendance_status = v)" /></div>
+      <div class="sm:col-span-2"><label class="lbl">Status kehadiran agenda ini</label>
+        <input v-model="f.attendance_status" type="text" class="inp" placeholder="Contoh: Kabid berhadir / Diwakili staf" /></div>
     </div>
     <div class="mt-4 flex justify-end gap-2"><button class="btn" @click="showForm = false">Batal</button><button class="btn-p" :disabled="busy" @click="save">{{ editId ? 'Simpan' : 'Tambah' }}</button></div>
   </Modal>

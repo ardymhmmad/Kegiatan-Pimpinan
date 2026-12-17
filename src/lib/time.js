@@ -40,8 +40,8 @@ export const allDayEnd = (d) => new Date(`${d}T23:59:59+08:00`).toISOString()
 
 // "08:30 - 09:30 WITA" | "08:30 WITA" (selesai kosong)
 export const fmtRange = (s, e, sfx = '') => `${fmtTime(s)}${e ? ' - ' + fmtTime(e) : ''}${sfx}`
-// Kolom Waktu: "Seharian" | "08:00 WITA s.d. 16:00 WITA" (lintas hari) | "08:30 - 09:30 WITA" | "08:30 WITA"
+// Kolom Waktu: "Tentatif" | "08:00 WITA s.d. 16:00 WITA" (lintas hari) | "08:30 - 09:30 WITA" | "08:30 WITA"
 export const fmtTimeCol = (s, e) => {
-  if (isAllDay(s, e)) return 'Seharian'
+  if (isAllDay(s, e)) return 'Tentatif'
   return isMultiDay(s, e) ? `${fmtTime(s)} WITA s.d. ${fmtTime(e)} WITA` : fmtRange(s, e, ' WITA')
 }

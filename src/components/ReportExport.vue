@@ -23,7 +23,7 @@ const divLabel = computed(() => (divisionId.value ? divName(divisionId.value) : 
 const data = computed(() => rows.value.map((r, i) => ({
   no: i + 1, tanggal: fmtDayRange(r.start_time, r.end_time), waktu: fmtTimeCol(r.start_time, r.end_time),
   bidang: r.is_global && !divisionId.value ? 'Semua Bidang (Lintas Bidang)' : divName(r.division_id),
-  kegiatan: r.event_name, lokasi: r.location || '-', status: r.attendance_status,
+  kegiatan: r.event_name, lokasi: r.location || '-', status: r.attendance_status || '-',
   ket: [r.is_global ? 'Kegiatan lintas bidang' : '', r.description || ''].filter(Boolean).join(' — '),
 })))
 const preview = computed(() => data.value.slice(0, 10))

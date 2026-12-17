@@ -157,7 +157,7 @@ const accent = (r) => ({ now: 'bg-emerald-500 animate-pulse', next: 'bg-[#134074
               <span v-if="r.is_global" class="mb-1 mr-1 inline-block rounded-full bg-indigo-100 px-2 text-[10px] font-bold uppercase text-indigo-700">Umum / Lintas Bidang</span>
               <div class="text-base font-medium leading-snug">{{ r.event_name }}</div>
               <div v-if="r.location" class="text-sm text-slate-500">{{ r.location }}</div>
-              <span class="mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span>
+              <span v-if="r.attendance_status" class="mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span>
             </li>
             <li v-if="!schedules.length" class="py-6 text-center text-slate-400">Belum ada agenda</li>
           </ul>
@@ -239,7 +239,7 @@ const accent = (r) => ({ now: 'bg-emerald-500 animate-pulse', next: 'bg-[#134074
                   </div>
                   <div class="font-medium">{{ r.event_name }}</div></div>
                 <div class="break-words text-xl leading-tight text-slate-600">{{ r.location || '—' }}</div>
-                <div><span class="inline-block break-words rounded-full px-5 py-1 text-xl font-bold leading-snug" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span></div>
+                <div><span v-if="r.attendance_status" class="inline-block break-words rounded-full px-5 py-1 text-xl font-bold leading-snug" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span><span v-else class="text-2xl text-slate-400">—</span></div>
               </article>
               <!-- Panel info mikro: mengisi ruang kosong saat agenda sedikit -->
               <div v-if="schedules.length <= 4" class="mt-auto flex shrink-0 items-center justify-between rounded-xl border border-dashed border-navy/25 bg-white/70 px-6 py-3 text-xl text-slate-500">

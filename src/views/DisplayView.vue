@@ -392,7 +392,7 @@ const szm = (r) => (isTodayEvt(r)
 
 <div class="text-4xl font-extrabold leading-tight text-navy">{{ settings.s.display_title }}</div>
 
-<span class="mt-1.5 rounded-full bg-gradient-to-r from-[#0B2545] to-[#134074] px-7 py-0.5 text-2xl font-semibold uppercase tracking-wider text-white shadow">{{ division?.name }}</span></div>
+<span class="mt-1.5 rounded-full bg-gradient-to-r from-red-700 to-red-600 px-7 py-0.5 text-2xl font-semibold uppercase tracking-wider text-white shadow">{{ division?.name }}</span></div>
 
 <div class="flex flex-col items-end justify-center px-6">
 

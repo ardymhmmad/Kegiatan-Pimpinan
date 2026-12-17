@@ -11,6 +11,7 @@ import StatusCards from '@/components/StatusCards.vue'
 import DivisionManager from '@/components/DivisionManager.vue'
 import UserManager from '@/components/UserManager.vue'
 import SettingsManager from '@/components/SettingsManager.vue'
+import ReportExport from '@/components/ReportExport.vue'
 import Icon from '@/components/Icon.vue'
 
 const auth = useAuth(), router = useRouter(), settings = useSettings()
@@ -21,12 +22,13 @@ const current = computed(() => divisions.value.find((d) => d.id === selected.val
 const scoped = computed(() => (current.value ? [current.value] : divisions.value))
 const initials = computed(() => (auth.profile?.full_name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
 const menu = computed(() => [
-  { k: 'jadwal', t: 'Manajemen Jadwal', i: 'calendar' }, { k: 'status', t: 'Status Pimpinan', i: 'user' },
+  { k: 'jadwal', t: 'Manajemen Jadwal', i: 'calendar' }, { k: 'status', t: 'Status Pimpinan', i: 'user' }, { k: 'laporan', t: 'Laporan & Ekspor Excel', i: 'download' },
   ...(auth.isSuper ? [{ k: 'bidang', t: 'Master Bidang/Divisi', i: 'grid' }, { k: 'akun', t: 'Manajemen User/Staf', i: 'users' }, { k: 'pengaturan', t: 'Pengaturan Sistem', i: 'cog' }] : []),
 ])
 const heads = {
   jadwal: ['Manajemen Agenda & Status Pimpinan', 'Kelola aktivitas harian pimpinan lintas bidang BPKAD Provinsi Kalimantan Selatan'],
   status: ['Status Pimpinan', 'Ubah status kehadiran pimpinan yang tampil di layar ruangan'],
+  laporan: ['Laporan & Ekspor Excel', 'Rekap kegiatan pimpinan per periode dan bidang, siap dicetak atau dilaporkan'],
   bidang: ['Master Bidang/Divisi', 'Kelola bidang, nama pimpinan, dan slug URL layar display'],
   akun: ['Manajemen User/Staf', 'Kelola akun Superadmin dan Staff Bidang'],
   pengaturan: ['Pengaturan Sistem', 'Kelola logo, teks header/footer, dan musik latar layar display'],
@@ -51,11 +53,12 @@ async function loadDivisions() {
 }
 async function loadStats() {
   const [a, b] = dayRange(todayInput())
-  let q = supabase.from('schedules').select('id,division_id,start_time,end_time').lt('start_time', b).or(`end_time.gte.${a},and(end_time.is.null,start_time.gte.${a})`)
+  let q = supabase.from('schedules').select('id,division_id,start_time,end_time,group_id,is_global').lt('start_time', b).or(`end_time.gte.${a},and(end_time.is.null,start_time.gte.${a})`)
   if (selected.value) q = q.eq('division_id', selected.value)
   const { data, error } = await q
   if (error) { err.value = error.message; return }
-  todayRows.value = data
+  const seen = new Set() // kegiatan broadcast = 1 kegiatan, bukan satu per bidang
+  todayRows.value = data.filter((r) => { const k = r.is_global && r.group_id ? r.group_id : r.id; if (seen.has(k)) return false; seen.add(k); return true })
 }
 function subscribe() {
   channel = supabase.channel('admin-live')
@@ -120,6 +123,7 @@ onUnmounted(() => { if (channel) supabase.removeChannel(channel); clearInterval(
 
         <ScheduleManager v-if="tab === 'jadwal'" ref="sm" :divisions="divisions" :scoped="scoped" :division-id="selected" :refresh-key="refreshKey" @changed="loadDivisions" />
         <section v-else-if="tab === 'status'" class="card"><h2 class="mb-4 text-lg font-bold">Status Kehadiran Pimpinan Saat Ini</h2><StatusCards :divisions="scoped" @changed="loadDivisions" /></section>
+        <ReportExport v-else-if="tab === 'laporan'" :divisions="divisions" />
         <DivisionManager v-else-if="tab === 'bidang'" :divisions="divisions" @changed="loadDivisions" />
         <UserManager v-else-if="tab === 'akun'" :divisions="divisions" />
         <SettingsManager v-else-if="tab === 'pengaturan' && auth.isSuper" />

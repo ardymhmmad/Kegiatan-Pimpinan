@@ -12,6 +12,7 @@ const settings = useSettings()
 const slug = useRoute().params.slug
 const division = ref(null), schedules = ref([]), error = ref(''), now = ref(new Date()), live = ref(false), narrow = ref(innerWidth < 900)
 const isFs = ref(false), fsErr = ref(''), fsInfo = ref('')
+const lastUpdated = ref(null)
 let channel = null, tick = null, poll = null
 
 async function fetchDivision() {
@@ -28,7 +29,7 @@ async function fetchSchedules() {
   schedules.value = data
 }
 async function refresh() {
-  try { await fetchDivision(); await fetchSchedules(); error.value = '' }
+  try { await fetchDivision(); await fetchSchedules(); error.value = ''; lastUpdated.value = new Date() }
   catch (e) { error.value = e.message; console.error(e) }
 }
 function subscribe() {
@@ -153,6 +154,7 @@ const accent = (r) => ({ now: 'bg-emerald-500 animate-pulse', next: 'bg-[#134074
               <div v-if="state(r) === 'now'" class="mb-1 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>Sedang berlangsung</div>
               <div class="flex items-center gap-2 text-xs text-slate-500">{{ fmtDayRange(r.start_time, r.end_time) }}<span v-if="dayBadge(r.start_time, r.end_time)" class="rounded-full bg-emerald-100 px-2 text-[10px] font-bold text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span></div>
               <div class="text-sm font-semibold tabular-nums">{{ fmtTimeCol(r.start_time, r.end_time) }}</div>
+              <span v-if="r.is_global" class="mb-1 mr-1 inline-block rounded-full bg-indigo-100 px-2 text-[10px] font-bold uppercase text-indigo-700">Umum / Lintas Bidang</span>
               <div class="text-base font-medium leading-snug">{{ r.event_name }}</div>
               <div v-if="r.location" class="text-sm text-slate-500">{{ r.location }}</div>
               <span class="mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span>
@@ -209,28 +211,41 @@ const accent = (r) => ({ now: 'bg-emerald-500 animate-pulse', next: 'bg-[#134074
             </div>
           </section>
 
-          <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
-            <div class="flex items-center justify-between border-b border-slate-200 px-8 py-2.5">
+          <section class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
+            <!-- Latar dekoratif ringan: aurora biru-emas (transform saja), garis tipis, watermark logo -->
+            <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+              <div class="aurora aurora-a"></div><div class="aurora aurora-b"></div><div class="lines-bg absolute inset-0"></div>
+              <img :src="settings.logo" class="absolute -bottom-12 -right-12 h-[28rem] w-[28rem] object-contain opacity-[0.04]" alt="" />
+            </div>
+            <div class="relative flex items-center justify-between border-b border-slate-200 px-8 py-2.5">
               <div class="flex items-center gap-3 text-3xl font-extrabold uppercase text-navy"><span class="h-8 w-1.5 rounded-full bg-amber-400"></span>Daftar Agenda Kegiatan</div>
               <div class="text-xl text-slate-500">{{ schedules.length }} agenda</div>
             </div>
-            <div v-if="!schedules.length" class="m-auto text-4xl text-slate-400">Belum ada agenda</div>
-            <div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-3 pt-3">
+            <div v-if="!schedules.length" class="relative m-auto text-4xl text-slate-400">Belum ada agenda</div>
+            <div v-else class="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-3 pt-3">
               <div class="grid grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 rounded-lg border border-transparent bg-slate-100 px-5 py-1.5 text-lg font-bold uppercase tracking-wider text-slate-600">
                 <div>Hari / Tanggal</div><div>Waktu</div><div>Agenda</div><div>Lokasi</div><div>Status</div>
               </div>
-              <article v-for="r in schedules" :key="r.id" class="relative grid shrink-0 grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 py-2 shadow-sm" :class="{ 'border-emerald-300 bg-emerald-50 ring-1 ring-emerald-200': state(r) === 'now', 'opacity-50': state(r) === 'done' }">
+              <article v-for="(r, i) in schedules" :key="r.id + (r.updated_at || '')" class="fade-up relative grid shrink-0 grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 py-2 shadow-sm" :class="{ 'live-glow border-emerald-300 bg-emerald-50': state(r) === 'now', '[--o:0.5]': state(r) === 'done' }" :style="{ animationDelay: i * 90 + 'ms' }">
                 <span class="absolute inset-y-0 left-0 w-1.5 rounded-l-xl" :class="accent(r)"></span>
                 <div class="flex flex-wrap items-center gap-x-2 text-xl font-semibold leading-tight">
-                  <span v-for="(ln, i) in dayLines(r.start_time, r.end_time)" :key="i" :class="isMultiDay(r.start_time, r.end_time) && 'w-full'">{{ ln }}</span>
+                  <span v-for="(ln, j) in dayLines(r.start_time, r.end_time)" :key="j" :class="isMultiDay(r.start_time, r.end_time) && 'w-full'">{{ ln }}</span>
                   <span v-if="dayBadge(r.start_time, r.end_time)" class="rounded-full bg-emerald-100 px-2.5 text-sm font-bold leading-5 text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span></div>
                 <div class="text-2xl font-semibold leading-tight">{{ fmtTimeCol(r.start_time, r.end_time) }}</div>
                 <div class="min-w-0 break-words text-2xl leading-tight">
-                  <div v-if="state(r) === 'now'" class="mb-1 inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-0.5 text-base font-bold uppercase tracking-wide text-white"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-white"></span></span>Sedang Berlangsung</div>
+                  <div v-if="state(r) === 'now' || r.is_global" class="mb-1 flex flex-wrap gap-2">
+                    <span v-if="state(r) === 'now'" class="inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-0.5 text-base font-bold uppercase tracking-wide text-white"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-white"></span></span>Sedang Berlangsung</span>
+                    <span v-if="r.is_global" class="inline-flex items-center rounded-full bg-indigo-100 px-3 py-0.5 text-base font-bold text-indigo-700">Umum / Lintas Bidang</span>
+                  </div>
                   <div class="font-medium">{{ r.event_name }}</div></div>
                 <div class="break-words text-xl leading-tight text-slate-600">{{ r.location || '—' }}</div>
                 <div><span class="inline-block break-words rounded-full px-5 py-1 text-xl font-bold leading-snug" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span></div>
               </article>
+              <!-- Panel info mikro: mengisi ruang kosong saat agenda sedikit -->
+              <div v-if="schedules.length <= 4" class="mt-auto flex shrink-0 items-center justify-between rounded-xl border border-dashed border-navy/25 bg-white/70 px-6 py-3 text-xl text-slate-500">
+                <span class="flex items-center gap-3"><span class="relative flex h-3 w-3"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span></span>Menampilkan {{ schedules.length }} agenda terdekat • Diperbarui otomatis</span>
+                <span class="tabular-nums">Terakhir diperbarui {{ lastUpdated ? fmtClock(lastUpdated) : '—' }} WITA</span>
+              </div>
             </div>
           </section>
         </template>

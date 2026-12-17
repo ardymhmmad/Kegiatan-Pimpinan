@@ -13,3 +13,31 @@
 }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee { display: inline-flex; white-space: nowrap; animation: marquee 40s linear infinite; }
+
+/* ---- Animasi ringan untuk display (hanya transform/opacity; hormati prefers-reduced-motion) ---- */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: var(--o, 1); transform: none; } }
+.fade-up { opacity: 0; animation: fadeUp 0.6s ease-out both; }
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.35), 0 0 12px rgba(16, 185, 129, 0.2); }
+  50% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.55), 0 0 26px rgba(16, 185, 129, 0.4); }
+}
+.fade-up.live-glow { animation: fadeUp 0.6s ease-out both, glowPulse 3.2s ease-in-out 0.7s infinite; }
+@keyframes shimmerSweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+.live-glow::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+  transform: translateX(-120%); animation: shimmerSweep 5s ease-in-out 1.2s infinite;
+}
+@keyframes auroraMove {
+  0% { transform: translate3d(-8%, -6%, 0) scale(1); }
+  50% { transform: translate3d(8%, 6%, 0) scale(1.15); }
+  100% { transform: translate3d(-8%, -6%, 0) scale(1); }
+}
+.aurora { position: absolute; width: 70%; height: 140%; border-radius: 9999px; will-change: transform; }
+.aurora-a { top: -40%; left: -10%; background: radial-gradient(closest-side, rgba(19, 64, 116, 0.1), transparent); animation: auroraMove 28s ease-in-out infinite; }
+.aurora-b { bottom: -50%; right: -10%; background: radial-gradient(closest-side, rgba(245, 158, 11, 0.12), transparent); animation: auroraMove 34s ease-in-out infinite reverse; }
+.lines-bg { background-image: repeating-linear-gradient(135deg, rgba(19, 64, 116, 0.035) 0 1px, transparent 1px 24px); }
+@media (prefers-reduced-motion: reduce) {
+  .fade-up, .fade-up.live-glow, .aurora, .live-glow::after { animation: none !important; }
+  .fade-up { opacity: var(--o, 1); }
+}

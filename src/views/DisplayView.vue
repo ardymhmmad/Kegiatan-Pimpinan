@@ -408,37 +408,22 @@ const szm = (r) => (isTodayEvt(r)
 
 <template v-else-if="division">
 
-<section class="flex shrink-0 items-stretch overflow-hidden rounded-2xl border-l-8 bg-white shadow-lg" :class="th.border" style="height: 10.5rem">
-
-<div class="flex min-w-0 flex-1 flex-col justify-center px-10">
-
-<span class="mb-2 inline-flex w-fit rounded-full bg-gradient-to-r from-[#0B2545] to-[#134074] px-5 py-0.5 text-xl font-semibold uppercase tracking-widest text-white">{{ division.leader_position }}</span>
-
-<div class="font-extrabold leading-tight text-slate-900" :style="{ fontSize: nameSize }">{{ division.leader_name }}</div>
-
-</div>
-
-<div class="flex w-[37%] shrink-0 items-center p-4">
-
-<div class="flex h-full w-full items-center gap-4 rounded-2xl border-2 px-5" :class="th.card">
-
-<div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full ring-4" :class="th.iconCls"><Icon :name="th.icon" :size="34" /></div>
-
-<div class="min-w-0 flex-1">
-
-<div class="text-base font-semibold uppercase tracking-[0.2em] text-slate-500">Status Kehadiran Saat Ini</div>
-
-<div class="mt-0.5 font-bold leading-tight" :class="th.textCls" :style="{ fontSize: statusSize }">{{ division.status_description }}</div>
-
-<div v-if="division.status_note" class="mt-1.5 inline-block max-w-full rounded-lg px-3 py-0.5 text-lg font-medium leading-snug" :class="th.noteCls">Catatan: {{ division.status_note }}</div>
-
-</div>
-
-</div>
-
-</div>
-
-</section>
+<section class="flex shrink-0 items-stretch overflow-hidden rounded-2xl border-l-8 border-red-600 bg-gradient-to-r from-red-700 to-red-600 shadow-lg" style="height: 10.5rem">
+  <div class="flex min-w-0 flex-1 flex-col justify-center px-10">
+    <span class="mb-2 inline-flex w-fit rounded-full bg-white/20 px-5 py-0.5 text-xl font-semibold uppercase tracking-widest text-white">{{ division.leader_position }}</span>
+    <div class="font-extrabold leading-tight text-white" :style="{ fontSize: nameSize }">{{ division.leader_name }}</div>
+  </div>
+  <div class="flex w-[37%] shrink-0 items-center p-4">
+    <div class="flex h-full w-full items-center gap-4 rounded-2xl border-2 bg-white px-5 shadow-inner" :class="th.card">
+      <div class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full ring-4" :class="th.iconCls"><Icon :name="th.icon" :size="34" /></div>
+      <div class="min-w-0 flex-1">
+        <div class="text-base font-semibold uppercase tracking-[0.2em] text-slate-500">Status Kehadiran Saat Ini</div>
+        <div class="mt-0.5 font-bold leading-tight" :class="th.textCls" :style="{ fontSize: statusSize }">{{ division.status_description }}</div>
+        <div v-if="division.status_note" class="mt-1.5 inline-block max-w-full rounded-lg px-3 py-0.5 text-lg font-medium leading-snug" :class="th.noteCls">Catatan: {{ division.status_note }}</div>
+      </div>
+    </div>
+  </div>
+</section> 
 
 
 

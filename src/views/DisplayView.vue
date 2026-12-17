@@ -298,7 +298,7 @@ const szm = (r) => (isTodayEvt(r)
 
 <div class="p-4">
 
-<span class="inline-block rounded-full bg-navy px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">{{ division.leader_position }}</span>
+<span class="inline-block rounded-full bg-red-600 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">{{ division.leader_position }}</span>
 
 <div class="mt-1 text-xl font-extrabold leading-tight">{{ division.leader_name }}</div></div>
 

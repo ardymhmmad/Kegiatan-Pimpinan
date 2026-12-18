@@ -53,7 +53,7 @@ async function save() {
     if (f.musicMode === 'custom') {
       music_url = f.musicUrl || null
       if (audFile.value) {
-        uploaded = `music-bidang-${slugify(f.slug) || 'x'}-${Date.now()}.${extOf(audFile.value) || 'mp3'}`
+        uploaded = `music-div-${editId.value || 'baru'}-${Date.now()}.${extOf(audFile.value) || 'mp3'}`
         const { error: ue } = await supabase.storage.from(BUCKET).upload(uploaded, audFile.value, { contentType: audFile.value.type || AUD_MIME[extOf(audFile.value)], cacheControl: '3600', upsert: false })
         if (ue) throw ue
         music_url = supabase.storage.from(BUCKET).getPublicUrl(uploaded).data.publicUrl

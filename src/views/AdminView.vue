@@ -12,6 +12,7 @@ import DivisionManager from '@/components/DivisionManager.vue'
 import UserManager from '@/components/UserManager.vue'
 import SettingsManager from '@/components/SettingsManager.vue'
 import ReportExport from '@/components/ReportExport.vue'
+import MusicSettings from '@/components/MusicSettings.vue'
 import Icon from '@/components/Icon.vue'
 
 const auth = useAuth(), router = useRouter(), settings = useSettings()
@@ -22,12 +23,13 @@ const current = computed(() => divisions.value.find((d) => d.id === selected.val
 const scoped = computed(() => (current.value ? [current.value] : divisions.value))
 const initials = computed(() => (auth.profile?.full_name || '?').split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase())
 const menu = computed(() => [
-  { k: 'jadwal', t: 'Manajemen Jadwal', i: 'calendar' }, { k: 'status', t: 'Status Pimpinan', i: 'user' }, { k: 'laporan', t: 'Laporan & Ekspor Excel', i: 'download' },
+  { k: 'jadwal', t: 'Manajemen Jadwal', i: 'calendar' }, { k: 'status', t: 'Status Pimpinan', i: 'user' }, { k: 'laporan', t: 'Laporan & Ekspor Excel', i: 'download' }, ...(!auth.isSuper ? [{ k: 'musik', t: 'Musik Bidang', i: 'volume' }] : []),
   ...(auth.isSuper ? [{ k: 'bidang', t: 'Master Bidang/Divisi', i: 'grid' }, { k: 'akun', t: 'Manajemen User/Staf', i: 'users' }, { k: 'pengaturan', t: 'Pengaturan Sistem', i: 'cog' }] : []),
 ])
 const heads = {
   jadwal: ['Manajemen Agenda & Status Pimpinan', 'Kelola aktivitas harian pimpinan lintas bidang BPKAD Provinsi Kalimantan Selatan'],
   status: ['Status Pimpinan', 'Ubah status kehadiran pimpinan yang tampil di layar ruangan'],
+  musik: ['Musik Bidang', 'Atur musik latar layar display bidang Anda'],
   laporan: ['Laporan & Ekspor Excel', 'Rekap kegiatan pimpinan per periode dan bidang, siap dicetak atau dilaporkan'],
   bidang: ['Master Bidang/Divisi', 'Kelola bidang, pimpinan, slug display, warna badge, dan musik latar per bidang'],
   akun: ['Manajemen User/Staf', 'Kelola akun Superadmin dan Staff Bidang'],
@@ -123,6 +125,7 @@ onUnmounted(() => { if (channel) supabase.removeChannel(channel); clearInterval(
 
         <ScheduleManager v-if="tab === 'jadwal'" ref="sm" :divisions="divisions" :scoped="scoped" :division-id="selected" :refresh-key="refreshKey" @changed="loadDivisions" />
         <section v-else-if="tab === 'status'" class="card"><h2 class="mb-4 text-lg font-bold">Status Kehadiran Pimpinan Saat Ini</h2><StatusCards :divisions="scoped" @changed="loadDivisions" /></section>
+        <MusicSettings v-else-if="tab === 'musik'" :division="current" @changed="loadDivisions" />
         <ReportExport v-else-if="tab === 'laporan'" :divisions="divisions" />
         <DivisionManager v-else-if="tab === 'bidang'" :divisions="divisions" @changed="loadDivisions" />
         <UserManager v-else-if="tab === 'akun'" :divisions="divisions" />

@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
 import { startOfTodayIso, fmtTimeCol, fmtDayRange, dayLines, isMultiDay, dayBadge, fmtClock, fmtDateLong } from '@/lib/time'
 import Icon from '@/components/Icon.vue'
+import { badgeStyle } from '@/lib/color'
 import { useSettings } from '@/stores/settings'
 
 const MAX_AGENDA = 7
@@ -82,7 +83,11 @@ const state = (r) => { const t = now.value.getTime(); return t > endOf(r) ? 'don
 
 // ---- Musik latar (diatur Superadmin; berubah realtime lewat store pengaturan) ----
 const audioEl = ref(null), needsClick = ref(false), muted = ref(false), musicErr = ref('')
-const music = computed(() => settings.music)
+// Musik bidang menimpa musik default; NULL = ikut default dari Pengaturan Sistem
+const music = computed(() => {
+  const g = settings.music, d = division.value
+  return { url: d?.bg_music_url || g.url, enabled: d?.bg_music_enabled ?? g.enabled, volume: Math.min(100, Math.max(0, Number(d?.bg_music_volume ?? g.volume))) }
+})
 const musicOn = computed(() => music.value.enabled && !!music.value.url)
 let armed = false
 function disarm() { document.removeEventListener('click', onGesture); document.removeEventListener('keydown', onGesture); armed = false }
@@ -148,7 +153,7 @@ const szm = (r) => (isTodayEvt(r)
       <template v-else-if="division">
         <div class="overflow-hidden rounded-xl border-l-8 bg-white shadow-sm" :class="th.border">
           <div class="p-4">
-            <span class="inline-block rounded-full bg-navy px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">{{ division.leader_position }}</span>
+            <span class="inline-block rounded-full px-3 py-0.5 text-[10px] font-semibold uppercase tracking-wider" :style="badgeStyle(division.badge_color)">{{ division.leader_position }}</span>
             <div class="mt-1 text-xl font-extrabold leading-tight">{{ division.leader_name }}</div></div>
           <div class="flex items-center gap-3 bg-gradient-to-br px-4 py-3 text-white" :class="th.grad">
             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/30"><Icon :name="th.icon" :size="26" /></div>
@@ -195,7 +200,7 @@ const szm = (r) => (isTodayEvt(r)
               <div class="mt-1 text-2xl font-extrabold leading-tight">{{ settings.s.institution_line_2 }}</div></div></div>
           <div class="flex flex-col items-center justify-center px-6 text-center">
             <div class="text-4xl font-extrabold leading-tight text-navy">{{ settings.s.display_title }}</div>
-            <span class="mt-1.5 rounded-full bg-gradient-to-r from-[#0B2545] to-[#134074] px-7 py-0.5 text-2xl font-semibold uppercase tracking-wider text-white shadow">{{ division?.name }}</span></div>
+            <span class="mt-1.5 rounded-full px-7 py-0.5 text-2xl font-semibold uppercase tracking-wider shadow" :style="badgeStyle(division?.badge_color)">{{ division?.name }}</span></div>
           <div class="flex flex-col items-end justify-center px-6">
             <div class="rounded-xl bg-gradient-to-br from-[#0B2545] to-[#134074] px-5 py-1 font-mono text-5xl font-extrabold tabular-nums text-white shadow-inner ring-1 ring-amber-400/40">{{ fmtClock(now) }}</div>
             <div class="mt-1 whitespace-nowrap text-xl font-medium text-slate-600">{{ fmtDateLong(now) }}</div></div>
@@ -205,7 +210,7 @@ const szm = (r) => (isTodayEvt(r)
         <template v-else-if="division">
           <section class="flex shrink-0 items-stretch overflow-hidden rounded-2xl border-l-8 bg-white shadow-lg" :class="th.border" style="height: 10.5rem">
             <div class="flex min-w-0 flex-1 flex-col justify-center px-10">
-              <span class="mb-2 inline-flex w-fit rounded-full bg-gradient-to-r from-[#0B2545] to-[#134074] px-5 py-0.5 text-xl font-semibold uppercase tracking-widest text-white">{{ division.leader_position }}</span>
+              <span class="mb-2 inline-flex w-fit rounded-full px-5 py-0.5 text-xl font-semibold uppercase tracking-widest" :style="badgeStyle(division.badge_color)">{{ division.leader_position }}</span>
               <div class="font-extrabold leading-tight text-slate-900" :style="{ fontSize: nameSize }">{{ division.leader_name }}</div>
             </div>
             <div class="flex w-[37%] shrink-0 items-center p-4">

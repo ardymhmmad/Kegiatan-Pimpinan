@@ -121,7 +121,8 @@ onUnmounted(() => { clearLogo(); clearAudio() })
       </div>
 
       <div class="space-y-3 border-t border-slate-200 pt-5">
-        <h2 class="text-lg font-semibold">Musik Latar Display</h2>
+        <h2 class="text-lg font-semibold">Musik Latar Default</h2>
+        <p class="text-xs text-slate-500">Dipakai semua bidang yang tidak punya musik sendiri. Musik khusus, atau nonaktif, per bidang diatur di Master Bidang/Divisi.</p>
         <div class="flex items-center gap-3">
           <button type="button" role="switch" :aria-checked="music.enabled" class="relative h-6 w-11 shrink-0 rounded-full transition" :class="music.enabled ? 'bg-emerald-500' : 'bg-slate-300'" @click="music.enabled = !music.enabled">
             <span class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all" :class="music.enabled ? 'left-[1.375rem]' : 'left-0.5'"></span></button>

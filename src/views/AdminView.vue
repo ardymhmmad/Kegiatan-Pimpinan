@@ -29,7 +29,7 @@ const heads = {
   jadwal: ['Manajemen Agenda & Status Pimpinan', 'Kelola aktivitas harian pimpinan lintas bidang BPKAD Provinsi Kalimantan Selatan'],
   status: ['Status Pimpinan', 'Ubah status kehadiran pimpinan yang tampil di layar ruangan'],
   laporan: ['Laporan & Ekspor Excel', 'Rekap kegiatan pimpinan per periode dan bidang, siap dicetak atau dilaporkan'],
-  bidang: ['Master Bidang/Divisi', 'Kelola bidang, nama pimpinan, dan slug URL layar display'],
+  bidang: ['Master Bidang/Divisi', 'Kelola bidang, pimpinan, slug display, warna badge, dan musik latar per bidang'],
   akun: ['Manajemen User/Staf', 'Kelola akun Superadmin dan Staff Bidang'],
   pengaturan: ['Pengaturan Sistem', 'Kelola logo, teks header/footer, dan musik latar layar display'],
 }

@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
 import Modal from './Modal.vue'
 import Icon from './Icon.vue'
+import { badgeStyle } from '@/lib/color'
 defineProps({ divisions: Array })
 const emit = defineEmits(['changed'])
 const target = ref(null), status = ref(''), note = ref(''), err = ref(''), busy = ref(false)
@@ -26,7 +27,7 @@ async function save() {
     <article v-for="d in divisions" :key="d.id" class="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-4 pl-5 shadow-sm">
       <span class="absolute inset-y-0 left-0 w-1.5" :class="theme(d.status_description).dot"></span>
       <div class="flex items-start gap-3">
-        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-navy to-blue-600 text-base font-bold text-white">{{ initials(d.leader_name) }}</div>
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-base font-bold" :style="badgeStyle(d.badge_color)">{{ initials(d.leader_name) }}</div>
         <div class="min-w-0 flex-1"><div class="truncate font-semibold">{{ d.leader_position || d.name }}</div><div class="truncate text-sm text-slate-500">{{ d.leader_name }}</div></div>
         <a :href="'/display/' + d.slug" target="_blank" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-navy" title="Buka layar display bidang ini" aria-label="Buka layar display bidang ini"><Icon name="tv" :size="18" /></a>
       </div>

@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
-import { badgeStyle } from '@/lib/color'
+import { badgeStyle, validColor } from '@/lib/color'
+import ColorPick from './ColorPick.vue'
 import { parseSubs } from '@/lib/subleaders'
 import Modal from './Modal.vue'
 import Icon from './Icon.vue'
@@ -28,17 +29,22 @@ async function save() {
 }
 
 // ---- Pimpinan Sub-Bidang (Kasubbid), opsional ----
-const blankSub = () => ({ position: '', name: '', status: '' })
+const blankSub = () => ({ position: '', position_color: '', name: '', status: '', status_color: '' })
 function openSub(d) {
   subTarget.value = d; subErr.value = ''; subOn.value = !!d.show_subleaders
-  subs.value = parseSubs(d.subleaders).slice(0, MAX_SUB).map((x) => ({ position: x.position || '', name: x.name || '', status: x.status || '' }))
+  subs.value = parseSubs(d.subleaders).slice(0, MAX_SUB).map((x) => ({ position: x.position || '', position_color: x.position_color || '', name: x.name || '', status: x.status || '', status_color: x.status_color || '' }))
   if (!subs.value.length) subs.value = [blankSub()]
 }
 const addSub = () => { if (subs.value.length < MAX_SUB) subs.value.push(blankSub()) }
 const delSub = (i) => subs.value.splice(i, 1)
 async function saveSub() {
   subErr.value = ''
-  const clean = subs.value.map((x) => ({ position: x.position.trim(), name: x.name.trim(), status: x.status.trim() })).filter((x) => x.position || x.name).slice(0, MAX_SUB)
+  const clean = subs.value.map((x) => {
+    const o = { position: x.position.trim(), name: x.name.trim(), status: x.status.trim() }
+    if (validColor(x.position_color)) o.position_color = x.position_color // opsional
+    if (validColor(x.status_color)) o.status_color = x.status_color
+    return o
+  }).filter((x) => x.position || x.name).slice(0, MAX_SUB)
   subBusy.value = true
   const { data, error } = await supabase.from('divisions').update({ show_subleaders: subOn.value, subleaders: clean }).eq('id', subTarget.value.id).select('id')
   subBusy.value = false
@@ -92,13 +98,15 @@ async function saveSub() {
         <div v-for="(s, i) in subs" :key="i" class="space-y-2 rounded-xl border border-slate-200 p-3">
           <div class="flex items-center justify-between"><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Kasubbid {{ i + 1 }}</span>
             <button type="button" class="text-xs text-red-600 hover:underline" @click="delSub(i)">Hapus</button></div>
-          <div class="grid gap-2 sm:grid-cols-2">
-            <div><label class="lbl">Jabatan</label><input v-model="s.position" type="text" class="inp" placeholder="Kasubbid Perencanaan" /></div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div><label class="lbl">Jabatan</label><input v-model="s.position" type="text" class="inp" placeholder="Kasubbid Perencanaan" />
+              <p class="mt-1.5 text-[11px] text-slate-500">Warna teks jabatan</p><ColorPick v-model="s.position_color" fallback="#0b2545" /></div>
             <div><label class="lbl">Nama</label><input v-model="s.name" type="text" class="inp" placeholder="Nama pejabat" /></div>
           </div>
           <div><label class="lbl">Status kehadiran</label>
             <div class="flex items-center gap-2"><input v-model="s.status" type="text" class="inp" placeholder="Contoh: Hadir / Dinas luar" />
-              <span v-if="s.status" class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold" :class="theme(s.status).pill">{{ s.status }}</span></div></div>
+              <span v-if="s.status" class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold" :class="validColor(s.status_color) ? '' : theme(s.status).pill" :style="validColor(s.status_color) ? { backgroundColor: s.status_color, color: '#ffffff' } : null">{{ s.status }}</span></div>
+            <p class="mt-1.5 text-[11px] text-slate-500">Warna badge status (kosong = warna otomatis dari teks status)</p><ColorPick v-model="s.status_color" fallback="#059669" /></div>
         </div>
         <button v-if="subs.length < MAX_SUB" type="button" class="btn" @click="addSub"><Icon name="plus" :size="16" />Tambah Kasubbid ({{ subs.length }}/{{ MAX_SUB }})</button>
       </template>

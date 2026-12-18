@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
 import { startOfTodayIso, fmtTimeCol, fmtDayRange, dayLines, isMultiDay, dayBadge, fmtClock, fmtDateLong } from '@/lib/time'
 import Icon from '@/components/Icon.vue'
-import { badgeStyle, validColor, DEFAULT_BADGE } from '@/lib/color'
+import { badgeStyle, validColor } from '@/lib/color'
 import { parseSubs } from '@/lib/subleaders'
 import { useSettings } from '@/stores/settings'
 
@@ -121,7 +121,10 @@ const th = computed(() => theme(division.value?.status_description))
 // ---- Pimpinan Sub-Bidang (Kasubbid), opsional: tampil bila show_subleaders aktif dan ada datanya ----
 const subs = computed(() => parseSubs(division.value?.subleaders).filter((x) => x && (x.name || x.position)).slice(0, 3))
 const subOn = computed(() => !!division.value?.show_subleaders && subs.value.length > 0)
-const subAccent = computed(() => (validColor(division.value?.badge_color) ? division.value.badge_color : DEFAULT_BADGE)) // aksen kiri = warna bidang
+// Warna Kasubbid: jabatan (position_color) & badge status (status_color); kosong => biru navy / warna otomatis theme()
+const subPosColor = (sub) => (validColor(sub.position_color) ? sub.position_color : '#0b2545')
+const subStatusStyle = (sub) => (validColor(sub.status_color) ? { backgroundColor: sub.status_color, color: '#ffffff' } : null)
+const subStatusClass = (sub) => (validColor(sub.status_color) ? '' : theme(sub.status).pill)
 const listShown = computed(() => schedules.value.slice(0, subOn.value ? 6 : MAX_AGENDA)) // baris Kasubbid memakai ruang; agenda dibatasi agar tetap lega
 const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 0.22))
 // Baris 1 kop selalu satu baris: font mengecil otomatis bila teksnya panjang
@@ -166,12 +169,11 @@ const szm = (r) => (isTodayEvt(r)
             <div class="min-w-0"><div class="text-xl font-extrabold leading-tight">{{ division.status_description }}</div>
               <div v-if="division.status_note" class="mt-1 inline-block rounded bg-white/20 px-2 py-0.5 text-xs">Catatan: {{ division.status_note }}</div></div>
           </div>
-        </div>
-        <div v-if="subOn" class="space-y-2">
-          <div v-for="(sub, i) in subs" :key="i" class="relative flex items-center justify-between gap-3 overflow-hidden rounded-xl bg-white py-2.5 pl-5 pr-3 shadow-sm">
-            <span class="absolute inset-y-0 left-0 w-1.5" :style="{ background: subAccent }"></span>
-            <div class="min-w-0 leading-tight"><div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{{ sub.position }}</div><div class="text-sm font-bold">{{ sub.name }}</div></div>
-            <span v-if="sub.status" class="shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold" :class="theme(sub.status).pill">{{ sub.status }}</span>
+          <div v-if="subOn" class="divide-y divide-slate-200 border-t border-slate-200">
+            <div v-for="(sub, i) in subs" :key="i" class="flex items-center justify-between gap-3 px-4 py-2.5">
+              <div class="min-w-0 leading-tight"><div class="text-[10px] font-semibold uppercase tracking-wide" :style="{ color: subPosColor(sub) }">{{ sub.position }}</div><div class="text-sm font-bold">{{ sub.name }}</div></div>
+              <span v-if="sub.status" class="shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold" :class="subStatusClass(sub)" :style="subStatusStyle(sub)">{{ sub.status }}</span>
+            </div>
           </div>
         </div>
         <div class="rounded-xl bg-white p-4 shadow-sm">
@@ -221,7 +223,8 @@ const szm = (r) => (isTodayEvt(r)
 
         <div v-if="error" class="m-auto text-5xl font-semibold text-red-600">{{ error }}</div>
         <template v-else-if="division">
-          <section class="flex shrink-0 items-stretch overflow-hidden rounded-2xl border-l-8 bg-white shadow-lg" :class="th.border" :style="{ height: subOn ? '9.5rem' : '10.5rem' }">
+          <section class="flex shrink-0 flex-col overflow-hidden rounded-2xl border-l-8 bg-white shadow-lg" :class="th.border" :style="{ height: subOn ? '14.25rem' : '10.5rem' }">
+            <div class="flex min-h-0 flex-1 items-stretch">
             <div class="flex min-w-0 flex-1 flex-col justify-center px-10">
               <span class="mb-2 inline-flex w-fit rounded-full px-5 py-0.5 text-xl font-semibold uppercase tracking-widest" :style="badgeStyle(division.badge_color)">{{ division.leader_position }}</span>
               <div class="font-extrabold leading-tight text-slate-900" :style="{ fontSize: nameSize }">{{ division.leader_name }}</div>
@@ -236,17 +239,17 @@ const szm = (r) => (isTodayEvt(r)
                 </div>
               </div>
             </div>
-          </section>
-
-          <div v-if="subOn" class="grid shrink-0 gap-4" :style="{ gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))`, height: '4.75rem' }">
-            <div v-for="(sub, i) in subs" :key="i" class="fade-up relative flex items-center justify-between gap-3 overflow-hidden rounded-xl bg-white pl-6 pr-4 shadow-md" :style="{ animationDelay: i * 90 + 'ms' }">
-              <span class="absolute inset-y-0 left-0 w-2" :style="{ background: subAccent }"></span>
-              <div class="min-w-0 flex-1 leading-tight">
-                <div class="font-semibold uppercase tracking-wide text-slate-500" :style="{ fontSize: fit_(sub.position, 0.95, 34, 0.65) }">{{ sub.position }}</div>
-                <div class="font-bold text-slate-900" :style="{ fontSize: fit_(sub.name, 1.5, 22, 1) }">{{ sub.name }}</div></div>
-              <span v-if="sub.status" class="max-w-[46%] shrink-0 rounded-full px-4 py-1 text-center font-bold leading-tight" :class="theme(sub.status).pill" :style="{ fontSize: fit_(sub.status, 1.125, 16, 0.8) }">{{ sub.status }}</span>
             </div>
-          </div>
+            <!-- Kasubbid: satu kontainer, garis pembatas tipis (tanpa kotak terpisah) -->
+            <div v-if="subOn" class="grid shrink-0 divide-x divide-slate-200 border-t border-slate-200" :style="{ gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))`, height: '4.75rem' }">
+              <div v-for="(sub, i) in subs" :key="i" class="flex min-w-0 items-center justify-between gap-3 px-6">
+                <div class="min-w-0 flex-1 leading-tight">
+                  <div class="font-semibold uppercase tracking-wide" :style="{ color: subPosColor(sub), fontSize: fit_(sub.position, 0.95, 34, 0.65) }">{{ sub.position }}</div>
+                  <div class="font-bold text-slate-900" :style="{ fontSize: fit_(sub.name, 1.5, 22, 1) }">{{ sub.name }}</div></div>
+                <span v-if="sub.status" class="max-w-[46%] shrink-0 rounded-full px-4 py-1 text-center font-bold leading-tight" :class="subStatusClass(sub)" :style="{ ...subStatusStyle(sub), fontSize: fit_(sub.status, 1.125, 16, 0.8) }">{{ sub.status }}</span>
+              </div>
+            </div>
+          </section>
 
           <section class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
             <!-- Latar dekoratif ringan: aurora biru-emas (transform saja), garis tipis, watermark logo -->

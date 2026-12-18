@@ -2,14 +2,19 @@
 import { ref } from 'vue'
 import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
+import { badgeStyle } from '@/lib/color'
+import { parseSubs } from '@/lib/subleaders'
 import Modal from './Modal.vue'
 import Icon from './Icon.vue'
-import { badgeStyle } from '@/lib/color'
 defineProps({ divisions: Array })
 const emit = defineEmits(['changed'])
+const MAX_SUB = 3
 const target = ref(null), status = ref(''), note = ref(''), err = ref(''), busy = ref(false)
+const subTarget = ref(null), subOn = ref(false), subs = ref([]), subErr = ref(''), subBusy = ref(false)
 // "H. Muhammad Noor, S.E., M.AP." -> "MN"
 const initials = (n = '') => { const w = n.split(',')[0].split(/\s+/).filter((x) => x && !/\.$/.test(x)); return ((w[0]?.[0] || '') + (w[1]?.[0] || '')).toUpperCase() || '?' }
+const subCount = (d) => parseSubs(d.subleaders).length
+
 function open(d) { target.value = d; status.value = d.status_description || ''; note.value = d.status_note || ''; err.value = '' }
 async function save() {
   err.value = ''
@@ -20,6 +25,26 @@ async function save() {
   if (error) { err.value = error.message; return }
   if (!data?.length) { err.value = 'Status tidak tersimpan (cek hak akses bidang).'; return }
   target.value = null; emit('changed')
+}
+
+// ---- Pimpinan Sub-Bidang (Kasubbid), opsional ----
+const blankSub = () => ({ position: '', name: '', status: '' })
+function openSub(d) {
+  subTarget.value = d; subErr.value = ''; subOn.value = !!d.show_subleaders
+  subs.value = parseSubs(d.subleaders).slice(0, MAX_SUB).map((x) => ({ position: x.position || '', name: x.name || '', status: x.status || '' }))
+  if (!subs.value.length) subs.value = [blankSub()]
+}
+const addSub = () => { if (subs.value.length < MAX_SUB) subs.value.push(blankSub()) }
+const delSub = (i) => subs.value.splice(i, 1)
+async function saveSub() {
+  subErr.value = ''
+  const clean = subs.value.map((x) => ({ position: x.position.trim(), name: x.name.trim(), status: x.status.trim() })).filter((x) => x.position || x.name).slice(0, MAX_SUB)
+  subBusy.value = true
+  const { data, error } = await supabase.from('divisions').update({ show_subleaders: subOn.value, subleaders: clean }).eq('id', subTarget.value.id).select('id')
+  subBusy.value = false
+  if (error) { subErr.value = error.message; return }
+  if (!data?.length) { subErr.value = 'Tidak tersimpan (cek hak akses bidang).'; return }
+  subTarget.value = null; emit('changed')
 }
 </script>
 <template>
@@ -36,7 +61,11 @@ async function save() {
         <span class="min-w-0">{{ d.status_description }}</span>
       </div>
       <p class="mt-2 min-h-[1.25rem] text-xs text-slate-500">{{ d.status_note ? 'Catatan: ' + d.status_note : 'Belum ada catatan' }}</p>
-      <button class="btn mt-2 w-full" @click="open(d)"><Icon name="edit" :size="16" />Ubah Status</button>
+      <p class="mt-1 text-xs" :class="d.show_subleaders ? 'text-emerald-700' : 'text-slate-400'">Kasubbid di layar: {{ d.show_subleaders ? 'Aktif (' + subCount(d) + ')' : 'Nonaktif' }}</p>
+      <div class="mt-2 grid grid-cols-2 gap-2">
+        <button class="btn" @click="open(d)"><Icon name="edit" :size="16" />Ubah Status</button>
+        <button class="btn" @click="openSub(d)"><Icon name="users" :size="16" />Kasubbid</button>
+      </div>
     </article>
     <p v-if="!divisions?.length" class="col-span-full py-6 text-center text-sm text-slate-500">Belum ada bidang.</p>
   </div>
@@ -48,6 +77,32 @@ async function save() {
         <input v-model="status" type="text" class="inp" placeholder="Contoh: Kabid berhadir / Diwakili staf / Dinas luar" @keyup.enter="save" /></div>
       <div><label class="lbl">Catatan (opsional)</label><input v-model="note" type="text" class="inp" placeholder="mis. Rapat internal sampai 11.00" @keyup.enter="save" /></div>
       <div class="flex justify-end gap-2"><button class="btn" @click="target = null">Batal</button><button class="btn-p" :disabled="busy" @click="save">Simpan</button></div>
+    </div>
+  </Modal>
+
+  <Modal v-if="subTarget" :title="'Pimpinan Sub-Bidang — ' + subTarget.name" @close="subTarget = null">
+    <div class="space-y-4">
+      <p v-if="subErr" class="rounded bg-red-50 p-2 text-sm text-red-700">{{ subErr }}</p>
+      <div class="flex items-center gap-3">
+        <button type="button" role="switch" :aria-checked="subOn" class="relative h-6 w-11 shrink-0 rounded-full transition" :class="subOn ? 'bg-emerald-500' : 'bg-slate-300'" @click="subOn = !subOn">
+          <span class="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all" :class="subOn ? 'left-[1.375rem]' : 'left-0.5'"></span></button>
+        <span class="text-sm"><b>Tampilkan Pimpinan Sub-Bidang (Kasubbid) di Layar</b><br /><span class="text-xs text-slate-500">Nonaktif = layar hanya menampilkan 1 Kepala Bidang.</span></span>
+      </div>
+      <template v-if="subOn">
+        <div v-for="(s, i) in subs" :key="i" class="space-y-2 rounded-xl border border-slate-200 p-3">
+          <div class="flex items-center justify-between"><span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Kasubbid {{ i + 1 }}</span>
+            <button type="button" class="text-xs text-red-600 hover:underline" @click="delSub(i)">Hapus</button></div>
+          <div class="grid gap-2 sm:grid-cols-2">
+            <div><label class="lbl">Jabatan</label><input v-model="s.position" type="text" class="inp" placeholder="Kasubbid Perencanaan" /></div>
+            <div><label class="lbl">Nama</label><input v-model="s.name" type="text" class="inp" placeholder="Nama pejabat" /></div>
+          </div>
+          <div><label class="lbl">Status kehadiran</label>
+            <div class="flex items-center gap-2"><input v-model="s.status" type="text" class="inp" placeholder="Contoh: Hadir / Dinas luar" />
+              <span v-if="s.status" class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold" :class="theme(s.status).pill">{{ s.status }}</span></div></div>
+        </div>
+        <button v-if="subs.length < MAX_SUB" type="button" class="btn" @click="addSub"><Icon name="plus" :size="16" />Tambah Kasubbid ({{ subs.length }}/{{ MAX_SUB }})</button>
+      </template>
+      <div class="flex justify-end gap-2"><button class="btn" @click="subTarget = null">Batal</button><button class="btn-p" :disabled="subBusy" @click="saveSub">{{ subBusy ? 'Menyimpan…' : 'Simpan' }}</button></div>
     </div>
   </Modal>
 </template>

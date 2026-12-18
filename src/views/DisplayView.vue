@@ -5,7 +5,8 @@ import { supabase } from '@/lib/supabase'
 import { theme } from '@/lib/badge'
 import { startOfTodayIso, fmtTimeCol, fmtDayRange, dayLines, isMultiDay, dayBadge, fmtClock, fmtDateLong } from '@/lib/time'
 import Icon from '@/components/Icon.vue'
-import { badgeStyle } from '@/lib/color'
+import { badgeStyle, validColor, DEFAULT_BADGE } from '@/lib/color'
+import { parseSubs } from '@/lib/subleaders'
 import { useSettings } from '@/stores/settings'
 
 const MAX_AGENDA = 7
@@ -117,6 +118,11 @@ watch([() => music.value.enabled, () => music.value.volume, muted], syncMusic)
 
 // ---- Tampilan ----
 const th = computed(() => theme(division.value?.status_description))
+// ---- Pimpinan Sub-Bidang (Kasubbid), opsional: tampil bila show_subleaders aktif dan ada datanya ----
+const subs = computed(() => parseSubs(division.value?.subleaders).filter((x) => x && (x.name || x.position)).slice(0, 3))
+const subOn = computed(() => !!division.value?.show_subleaders && subs.value.length > 0)
+const subAccent = computed(() => (validColor(division.value?.badge_color) ? division.value.badge_color : DEFAULT_BADGE)) // aksen kiri = warna bidang
+const listShown = computed(() => schedules.value.slice(0, subOn.value ? 6 : MAX_AGENDA)) // baris Kasubbid memakai ruang; agenda dibatasi agar tetap lega
 const dur = computed(() => Math.max(25, settings.s.footer_running_text.length * 0.22))
 // Baris 1 kop selalu satu baris: font mengecil otomatis bila teksnya panjang
 const line1Size = computed(() => Math.min(1.25, Math.max(0.7, (1.25 * 40) / settings.s.institution_line_1.length)) + 'rem')
@@ -159,6 +165,13 @@ const szm = (r) => (isTodayEvt(r)
             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 ring-2 ring-white/30"><Icon :name="th.icon" :size="26" /></div>
             <div class="min-w-0"><div class="text-xl font-extrabold leading-tight">{{ division.status_description }}</div>
               <div v-if="division.status_note" class="mt-1 inline-block rounded bg-white/20 px-2 py-0.5 text-xs">Catatan: {{ division.status_note }}</div></div>
+          </div>
+        </div>
+        <div v-if="subOn" class="space-y-2">
+          <div v-for="(sub, i) in subs" :key="i" class="relative flex items-center justify-between gap-3 overflow-hidden rounded-xl bg-white py-2.5 pl-5 pr-3 shadow-sm">
+            <span class="absolute inset-y-0 left-0 w-1.5" :style="{ background: subAccent }"></span>
+            <div class="min-w-0 leading-tight"><div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{{ sub.position }}</div><div class="text-sm font-bold">{{ sub.name }}</div></div>
+            <span v-if="sub.status" class="shrink-0 rounded-full px-3 py-0.5 text-xs font-semibold" :class="theme(sub.status).pill">{{ sub.status }}</span>
           </div>
         </div>
         <div class="rounded-xl bg-white p-4 shadow-sm">
@@ -208,7 +221,7 @@ const szm = (r) => (isTodayEvt(r)
 
         <div v-if="error" class="m-auto text-5xl font-semibold text-red-600">{{ error }}</div>
         <template v-else-if="division">
-          <section class="flex shrink-0 items-stretch overflow-hidden rounded-2xl border-l-8 bg-white shadow-lg" :class="th.border" style="height: 10.5rem">
+          <section class="flex shrink-0 items-stretch overflow-hidden rounded-2xl border-l-8 bg-white shadow-lg" :class="th.border" :style="{ height: subOn ? '9.5rem' : '10.5rem' }">
             <div class="flex min-w-0 flex-1 flex-col justify-center px-10">
               <span class="mb-2 inline-flex w-fit rounded-full px-5 py-0.5 text-xl font-semibold uppercase tracking-widest" :style="badgeStyle(division.badge_color)">{{ division.leader_position }}</span>
               <div class="font-extrabold leading-tight text-slate-900" :style="{ fontSize: nameSize }">{{ division.leader_name }}</div>
@@ -225,6 +238,16 @@ const szm = (r) => (isTodayEvt(r)
             </div>
           </section>
 
+          <div v-if="subOn" class="grid shrink-0 gap-4" :style="{ gridTemplateColumns: `repeat(${subs.length}, minmax(0, 1fr))`, height: '4.75rem' }">
+            <div v-for="(sub, i) in subs" :key="i" class="fade-up relative flex items-center justify-between gap-3 overflow-hidden rounded-xl bg-white pl-6 pr-4 shadow-md" :style="{ animationDelay: i * 90 + 'ms' }">
+              <span class="absolute inset-y-0 left-0 w-2" :style="{ background: subAccent }"></span>
+              <div class="min-w-0 flex-1 leading-tight">
+                <div class="font-semibold uppercase tracking-wide text-slate-500" :style="{ fontSize: fit_(sub.position, 0.95, 34, 0.65) }">{{ sub.position }}</div>
+                <div class="font-bold text-slate-900" :style="{ fontSize: fit_(sub.name, 1.5, 22, 1) }">{{ sub.name }}</div></div>
+              <span v-if="sub.status" class="max-w-[46%] shrink-0 rounded-full px-4 py-1 text-center font-bold leading-tight" :class="theme(sub.status).pill" :style="{ fontSize: fit_(sub.status, 1.125, 16, 0.8) }">{{ sub.status }}</span>
+            </div>
+          </div>
+
           <section class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow-lg">
             <!-- Latar dekoratif ringan: aurora biru-emas (transform saja), garis tipis, watermark logo -->
             <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -233,14 +256,14 @@ const szm = (r) => (isTodayEvt(r)
             </div>
             <div class="relative flex items-center justify-between border-b border-slate-200 px-8 py-2.5">
               <div class="flex items-center gap-3 text-3xl font-extrabold uppercase text-navy"><span class="h-8 w-1.5 rounded-full bg-amber-400"></span>Daftar Agenda Kegiatan</div>
-              <div class="text-xl text-slate-500">{{ schedules.length }} agenda</div>
+              <div class="text-xl text-slate-500">{{ listShown.length }} agenda</div>
             </div>
             <div v-if="!schedules.length" class="relative m-auto text-4xl text-slate-400">Belum ada agenda</div>
             <div v-else class="relative flex min-h-0 flex-1 flex-col gap-3 overflow-hidden px-6 pb-3 pt-3">
               <div class="grid grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 rounded-lg border border-transparent bg-slate-100 px-5 py-1.5 text-lg font-bold uppercase tracking-wider text-slate-600">
                 <div>Hari / Tanggal</div><div>Waktu</div><div>Agenda</div><div>Lokasi</div><div>Status</div>
               </div>
-              <article v-for="(r, i) in schedules" :key="r.id + (r.updated_at || '')" class="fade-up relative grid shrink-0 grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 shadow-sm" :class="[sz(r).row, { 'live-glow border-emerald-300 bg-emerald-50': state(r) === 'now' }]" :style="{ animationDelay: i * 90 + 'ms' }">
+              <article v-for="(r, i) in listShown" :key="r.id + (r.updated_at || '')" class="fade-up relative grid shrink-0 grid-cols-[18rem_16rem_minmax(0,1fr)_14rem_17rem] items-center gap-x-3 overflow-hidden rounded-xl border border-slate-200/90 bg-slate-50/70 px-5 shadow-sm" :class="[sz(r).row, { 'live-glow border-emerald-300 bg-emerald-50': state(r) === 'now' }]" :style="{ animationDelay: i * 90 + 'ms' }">
                 <span class="absolute inset-y-0 left-0 w-1.5 rounded-l-xl" :class="accent(r)"></span>
                 <div class="flex flex-wrap items-center gap-x-2 font-semibold leading-tight" :class="sz(r).date">
                   <span v-for="(ln, j) in dayLines(r.start_time, r.end_time)" :key="j" :class="isMultiDay(r.start_time, r.end_time) && 'w-full'">{{ ln }}</span>
@@ -256,8 +279,8 @@ const szm = (r) => (isTodayEvt(r)
                 <div><span v-if="r.attendance_status" class="inline-block break-words rounded-full font-bold leading-snug" :class="[sz(r).pill, theme(r.attendance_status).pill]">{{ r.attendance_status }}</span><span v-else class="text-2xl text-slate-400">—</span></div>
               </article>
               <!-- Panel info mikro: mengisi ruang kosong saat agenda sedikit -->
-              <div v-if="schedules.length <= 4" class="mt-auto flex shrink-0 items-center justify-between rounded-xl border border-dashed border-navy/25 bg-white/70 px-6 py-3 text-xl text-slate-500">
-                <span class="flex items-center gap-3"><span class="relative flex h-3 w-3"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span></span>Menampilkan {{ schedules.length }} agenda terdekat • Diperbarui otomatis</span>
+              <div v-if="listShown.length <= 4" class="mt-auto flex shrink-0 items-center justify-between rounded-xl border border-dashed border-navy/25 bg-white/70 px-6 py-3 text-xl text-slate-500">
+                <span class="flex items-center gap-3"><span class="relative flex h-3 w-3"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span><span class="relative inline-flex h-3 w-3 rounded-full bg-emerald-500"></span></span>Menampilkan {{ listShown.length }} agenda terdekat • Diperbarui otomatis</span>
                 <span class="tabular-nums">Terakhir diperbarui {{ lastUpdated ? fmtClock(lastUpdated) : '—' }} WITA</span>
               </div>
             </div>

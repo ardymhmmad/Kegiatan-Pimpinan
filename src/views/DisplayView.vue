@@ -183,7 +183,7 @@ const szm = (r) => (isTodayEvt(r)
               <div v-if="state(r) === 'now'" class="mb-1 inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white"><span class="h-1.5 w-1.5 animate-pulse rounded-full bg-white"></span>Sedang berlangsung</div>
               <div class="flex items-center gap-2 text-xs text-slate-500">{{ fmtDayRange(r.start_time, r.end_time) }}<span v-if="dayBadge(r.start_time, r.end_time)" class="rounded-full bg-emerald-100 px-2 text-[10px] font-bold text-emerald-700">{{ dayBadge(r.start_time, r.end_time) }}</span><span v-if="finished(r)" class="rounded-full bg-slate-200 px-2 text-[10px] font-semibold text-slate-600">Selesai</span></div>
               <div class="font-semibold tabular-nums" :class="szm(r).time">{{ fmtTimeCol(r.start_time, r.end_time) }}</div>
-              <span v-if="r.is_global" class="mb-1 mr-1 inline-block rounded-full bg-indigo-100 px-2 text-[10px] font-bold uppercase text-indigo-700">Umum / Lintas Bidang</span>
+              <span v-if="r.is_global" class="mb-1 mr-1 inline-block rounded-full bg-indigo-100 px-2 text-[10px] font-bold uppercase text-indigo-700">Seluruh Bidang</span>
               <div class="font-medium leading-snug" :class="szm(r).title">{{ r.event_name }}</div>
               <div v-if="r.location" class="text-slate-500" :class="szm(r).loc">{{ r.location }}</div>
               <span v-if="r.attendance_status" class="mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-semibold" :class="theme(r.attendance_status).pill">{{ r.attendance_status }}</span>

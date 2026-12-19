@@ -275,7 +275,7 @@ const szm = (r) => (isTodayEvt(r)
                 <div class="min-w-0 break-words leading-tight" :class="sz(r).agenda">
                   <div v-if="state(r) === 'now' || r.is_global" class="mb-1 flex flex-wrap gap-2">
                     <span v-if="state(r) === 'now'" class="inline-flex items-center gap-2 rounded-full bg-red-600 px-3 py-0.5 text-base font-bold uppercase tracking-wide text-white"><span class="relative flex h-2.5 w-2.5"><span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span><span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-white"></span></span>Sedang Berlangsung</span>
-                    <span v-if="r.is_global" class="inline-flex items-center rounded-full bg-indigo-100 px-3 py-0.5 text-base font-bold text-indigo-700">Umum / Lintas Bidang</span>
+                    <span v-if="r.is_global" class="inline-flex items-center rounded-full bg-indigo-100 px-3 py-0.5 text-base font-bold text-indigo-700">Seluruh Bidang</span>
                   </div>
                   <div class="font-medium">{{ r.event_name }}</div></div>
                 <div class="break-words leading-tight text-slate-600" :class="sz(r).loc">{{ r.location || '—' }}</div>
